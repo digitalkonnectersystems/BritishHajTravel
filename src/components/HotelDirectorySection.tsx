@@ -1,3 +1,4 @@
+import { MediaImg } from '@/components/MediaImage';
 import { ChevronRight } from 'lucide-react';
 import { hotelCategoryMatchesSection, selectDirectoryHotels, type DirectoryCategory } from '@/lib/hotelSectionSelection';
 
@@ -35,7 +36,7 @@ export default function HotelDirectorySection({
               {/* Hotel photo always fills the complete left column on desktop. */}
               <div className="relative min-h-[220px] overflow-hidden bg-slate-100 sm:min-h-[240px] lg:min-h-0">
                 {hotel.imageUrl ? (
-                  <img
+                  <MediaImg
                     src={hotel.imageUrl}
                     alt={hotel.name}
                     loading="lazy"

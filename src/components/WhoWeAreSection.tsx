@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaImg } from '@/components/MediaImage';
 import { useEffect, useState } from "react";
 
 export default function WhoWeAreSection({ data }: { data: any }) {
@@ -236,7 +237,7 @@ export default function WhoWeAreSection({ data }: { data: any }) {
                 aspect-[1.4/1]
               "
             >
-              <img
+              <MediaImg
                 src={image.replace(/\\/g, "/")}
                 alt="Kaaba in Makkah"
                 className="w-full h-full object-cover"

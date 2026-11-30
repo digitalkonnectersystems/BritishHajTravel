@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaImg } from '@/components/MediaImage';
 import SafeRichText from '@/components/SafeRichText';
 
 /** CMS text on the left and an optional image on the right, styled with Tailwind. */
@@ -63,7 +64,7 @@ export default function ElegantTextSection({ data }: { data?: ElegantTextData })
           )}
           {image && (
             <div className="aspect-[157/100] w-full min-w-0 overflow-hidden rounded-xl bg-slate-100 shadow-[0_6px_18px_rgba(10,30,55,0.09)]">
-              <img
+              <MediaImg
                 className="block h-full w-full object-cover"
                 src={image}
                 alt={imageAlt || title || eyebrow || 'Section image'}

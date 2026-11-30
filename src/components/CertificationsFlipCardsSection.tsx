@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaImg } from '@/components/MediaImage';
 import React, { useEffect, useState } from "react";
 
 interface FlipCardItem {
@@ -128,7 +129,7 @@ export default function CertificationsFlipCardsSection({
       {/* Background */}
       {bgImage && (
         <div className="absolute inset-0 z-0 opacity-20">
-          <img
+          <MediaImg
             src={bgImage}
             alt="Background pattern"
             loading="lazy"
@@ -227,7 +228,7 @@ export default function CertificationsFlipCardsSection({
 
                     {item.logo ? (
                       <div className="relative w-4/5 h-4/5 flex items-center justify-center">
-                        <img
+                        <MediaImg
                           src={item.logo}
                           alt={
                             item.title ||

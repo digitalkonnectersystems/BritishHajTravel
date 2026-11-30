@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from '@/components/MediaImage';
 import { useCurrency } from "@/components/CurrencyProvider";
 
 type SeatCard = {

@@ -1,4 +1,5 @@
 "use client";
+import { MediaImg } from '@/components/MediaImage';
 import { useCurrency } from "@/components/CurrencyProvider";
 import { isTbcPrice } from "@/lib/priceDisplay";
 
@@ -61,7 +62,7 @@ export default function HajjLandscapeCard({
     <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-[#d1d1d1] border-t-4 border-t-red bg-white ">
       <div className="relative h-44 shrink-0 overflow-hidden bg-[#071a45] sm:h-48">
         {heroImage ? (
-          <img
+          <MediaImg
             src={heroImage}
             alt={packageTitle}
             loading="lazy"

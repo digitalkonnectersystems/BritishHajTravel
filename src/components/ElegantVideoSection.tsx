@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaImg } from '@/components/MediaImage';
 import SafeRichText from '@/components/SafeRichText';
 import { getGuideVideoEmbedUrl } from '@/components/GuideVideoSection';
 
@@ -110,7 +111,7 @@ export default function ElegantVideoSection({ data = {} }: { data?: ElegantVideo
           ) : poster ? (
             // Deliberately use img for an optional poster without triggering Next image optimization.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={poster} alt="Video cover" className="h-full w-full" style={{ objectFit: fit, objectPosition: videoPosition }} loading="lazy" decoding="async" />
+            <MediaImg src={poster} alt="Video cover" className="h-full w-full" style={{ objectFit: fit, objectPosition: videoPosition }} loading="lazy" decoding="async" />
           ) : (
             <div className="flex h-full w-full items-center justify-center px-6 text-center text-sm text-ink-soft">
               Video will appear here when selected in the page editor.

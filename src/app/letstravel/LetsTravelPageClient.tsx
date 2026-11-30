@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import Image from '@/components/MediaImage';
 import { adminLogin } from '@/actions/authActions';
 
 export default function LetsTravelPageClient({ initialIdentity, initialLoginAuth }: { initialIdentity?: any; initialLoginAuth?: any }) {

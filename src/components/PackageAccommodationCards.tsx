@@ -1,5 +1,5 @@
 "use client";
-import Image from 'next/image';
+import Image from '@/components/MediaImage';
 import { MapPin, MoonStar } from 'lucide-react';
 import DynamicIcon from '@/components/ui/DynamicIcon';
 import { visiblePackageHotels } from '@/lib/packageHotelEntries';

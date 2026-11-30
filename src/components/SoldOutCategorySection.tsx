@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImg } from '@/components/MediaImage';
 import { useEffect, useState } from 'react';
 import { Bus, Building2, Check, FileText, MoonStar, Plane, Tent, UserRound } from 'lucide-react';
 import { getSoldOutPackages } from '@/actions/packageActions';
@@ -108,14 +109,14 @@ export default function SoldOutCategorySection({
                 <article key={pkg.id} className="flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-[#e2e5dc] bg-white shadow-sm">
                   <div className="relative h-[195px] overflow-hidden bg-slate-700 sm:h-[220px]">
                     {hero ? (
-                      <img src={hero} alt={pkg.title} loading="lazy" className="h-full w-full object-cover" />
+                      <MediaImg src={hero} alt={pkg.title} loading="lazy" className="h-full w-full object-cover" />
                     ) : (
                       <div className="h-full w-full bg-gradient-to-br from-slate-600 to-slate-900" />
                     )}
                     <div className="absolute inset-0 bg-black/55" />
                     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-5">
                       {badgeImage ? (
-                        <img src={badgeImage} alt="Sold out" loading="lazy" className="max-h-[128px] max-w-[72%] object-contain drop-shadow-xl" />
+                        <MediaImg src={badgeImage} alt="Sold out" loading="lazy" className="max-h-[128px] max-w-[72%] object-contain drop-shadow-xl" />
                       ) : (
                         <span className="-rotate-[18deg] border-[4px] border-white px-3 py-1.5 text-[24px] font-black uppercase tracking-tight text-white drop-shadow-2xl sm:text-[28px]">SOLD OUT</span>
                       )}

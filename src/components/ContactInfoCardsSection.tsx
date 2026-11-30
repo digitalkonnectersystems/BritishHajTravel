@@ -1,3 +1,4 @@
+import { MediaImg } from '@/components/MediaImage';
 export default function ContactInfoCardsSection({ data }: { data?: any }) {
   return (
     <div className="w-full max-w-7xl mx-auto px-4 relative z-20 -mt-20 md:-mt-24">
@@ -125,7 +126,7 @@ export default function ContactInfoCardsSection({ data }: { data?: any }) {
                       className="w-8 h-8 rounded-xl bg-primary/20 flex items-center justify-center no-underline p-1.5 group shadow-xs"
                     >
                       {item.icon ? (
-                        <img
+                        <MediaImg
                           src={item.icon}
                           alt={item.name || 'Social Icon'}
                           className="w-full h-full object-contain filter"

@@ -1,4 +1,5 @@
 "use client";
+import { MediaImg } from '@/components/MediaImage';
 import { normalizeUkPhoneInput } from '@/lib/ukPhone';
 
 import { useState } from "react";
@@ -139,7 +140,7 @@ function ContactInfoCardsSection({ data }: { data?: any }) {
                       className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center no-underline p-1.5 group shadow-xs"
                     >
                       {item.icon ? (
-                        <img
+                        <MediaImg
                           src={item.icon}
                           alt={item.name || 'Social Icon'}
                           className="w-full h-full object-contain filter"

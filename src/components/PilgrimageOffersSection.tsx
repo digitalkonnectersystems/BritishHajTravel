@@ -1,6 +1,7 @@
 "use client";
 
-import Image from "next/image";
+import { MediaImg } from '@/components/MediaImage';
+import Image from '@/components/MediaImage';
 import Link from "next/link";
 import { ArrowRight, Check, ChevronRight, Gem, HandHeart, MoonStar, PlaneTakeoff } from "lucide-react";
 import offerCollage from "@/assets/what-we-offer-collage.webp";
@@ -185,7 +186,7 @@ export default function PilgrimageOffersSection({ data = {} }: { data?: Pilgrima
               {d.offerImage ? (
                 // The editor accepts locally uploaded CMS media as well as remote image URLs.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img className="h-full w-full object-cover" src={d.offerImage} alt={d.offerImageAlt} loading="lazy" />
+                <MediaImg className="h-full w-full object-cover" src={d.offerImage} alt={d.offerImageAlt} loading="lazy" />
               ) : (
                 <Image src={offerCollage} alt={d.offerImageAlt} fill sizes="(min-width: 1024px) 510px, 100vw" className="object-cover" />
               )}

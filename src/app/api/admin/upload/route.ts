@@ -1,3 +1,5 @@
+import { filenameAlt } from '@/lib/mediaAlt';
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
@@ -137,10 +139,11 @@ export async function POST(req: NextRequest) {
       .replace(/[^a-zA-Z0-9_-]/g, '')
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '');
-    const safeBaseName = cleanBaseName || 'media';
+    const safeBaseName = (cleanBaseName || 'media').slice(0, 230);
     const preferredFilename = `${safeBaseName}${cleanExt}`;
-    const rawAltText = (formData.get('altText') as string | null)?.trim() || '';
-    const autoAltText = rawAltText || safeBaseName.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\w/, (c) => c.toUpperCase()).slice(0, 255);
+    const altValue = formData.get('altText');
+    const rawAltText = typeof altValue === 'string' ? altValue.trim().slice(0, 500) : '';
+    const autoAltText = rawAltText || filenameAlt(preferredFilename);
 
     // Provider is explicit; no cross-provider fallback is permitted.
     // An optional remote media server stores media outside Vercel Blob. The remote
@@ -169,8 +172,9 @@ export async function POST(req: NextRequest) {
           throw new Error('The remote media server did not accept this file');
         }
         await db.insert(mediaFiles).values({name:preferredFilename,relativePath:response.url,altText:autoAltText,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'remote'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
+        revalidateTag('media-alt', 'max');
         await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${preferredFilename} to remote storage`});
-        return NextResponse.json({ success: true, url: response.url, relativePath: response.relativePath || null });
+        return NextResponse.json({ success: true, url: response.url, relativePath: response.relativePath || null, altText: autoAltText });
       } catch (error) {
         console.error('Remote media upload failed:', error);
         return NextResponse.json({ success: false, error: 'Remote media upload failed. Check server settings and availability.' }, { status: 502 });
@@ -180,18 +184,28 @@ export async function POST(req: NextRequest) {
     // Existing Blob provider remains available until the remote host is ready.
     if (provider === 'blob' && process.env.BLOB_READ_WRITE_TOKEN) {
       try {
-        const blobPath = `images_BHT/${subfolder}/${preferredFilename}`;
-        const blob = await put(blobPath, safeFile, {
-          access: 'public',
-          addRandomSuffix: false,
-        });
+        let blobPath = '';
+        let blob: Awaited<ReturnType<typeof put>> | undefined;
+        let finalFilename = preferredFilename;
+        for (let suffix = 0; suffix <= 999; suffix++) {
+          finalFilename = `${safeBaseName}${suffix ? `-${suffix}` : ''}${cleanExt}`;
+          blobPath = `images_BHT/${subfolder}/${finalFilename}`;
+          try {
+            blob = await put(blobPath, safeFile, { access: 'public', addRandomSuffix: false, allowOverwrite: false });
+            break;
+          } catch (error) {
+            if (!/already exists|already exist|pathname.*exists/i.test(String(error))) throw error;
+          }
+        }
+        if (!blob) throw new Error('No available filename');
 
-        await db.insert(mediaFiles).values({name:preferredFilename,relativePath:blob.url,altText:autoAltText,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'blob'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
+        await db.insert(mediaFiles).values({name:finalFilename,relativePath:blob.url,altText:autoAltText,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'blob'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
+        revalidateTag('media-alt', 'max');
         await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${preferredFilename} to blob storage`});
         return NextResponse.json({
           success: true,
           url: blob.url,
-          relativePath: blobPath,
+          relativePath: blobPath, altText: autoAltText,
         });
       } catch (blobErr: any) {
         console.error('Vercel Blob upload failed:', blobErr);
@@ -204,41 +218,67 @@ export async function POST(req: NextRequest) {
 
     // Explicit local provider: writes never silently fall back from Blob or remote.
     try {
-      const sourceBuffer = checkedSvgBuffer ?? Buffer.from(await file.arrayBuffer());
-      const rawHash = hashBuffer(sourceBuffer);
-      const rawMatches = await db.select().from(mediaFiles).where(and(eq(mediaFiles.contentHash,rawHash),eq(mediaFiles.status,'active'))).limit(10);
-      for (const match of rawMatches) {
-        if (match.storage === 'local' || match.storage === 'public') {
-          const root = match.storage === 'local' ? getMediaRoot() : path.join(process.cwd(),'public','images_BHT');
-          const exists = await fs.stat(path.join(root,match.relativePath)).then(stat=>stat.isFile()).catch(()=>false);
-          if (exists) return NextResponse.json({success:true,url:cleanExt==='.svg'?`/media/${match.relativePath}`:`/images_BHT/${match.relativePath}`,relativePath:`images_BHT/${match.relativePath}`,reused:true,sizeBytes:match.sizeBytes});
+      const findReusableLocalMedia = async (contentSha: string) => {
+        const candidates = await db
+          .select()
+          .from(mediaFiles)
+          .where(and(eq(mediaFiles.contentHash, contentSha), eq(mediaFiles.status, 'active')))
+          .limit(10);
+        for (const match of candidates) {
+          if (
+            (match.storage === 'local' || match.storage === 'public') &&
+            path.dirname(match.relativePath) === subfolder &&
+            path.basename(match.relativePath, path.extname(match.relativePath)) === safeBaseName
+          ) {
+            const root = match.storage === 'local' ? getMediaRoot() : path.join(process.cwd(), 'public', 'images_BHT');
+            const exists = await fs.stat(path.join(root, match.relativePath)).then(s => s.isFile()).catch(() => false);
+            if (exists) {
+              if (!match.altText?.trim()) {
+                await db.update(mediaFiles).set({ altText: autoAltText }).where(eq(mediaFiles.id, match.id));
+                revalidateTag('media-alt', 'max');
+              }
+              return NextResponse.json({
+                success: true,
+                url: cleanExt === '.svg' ? `/media/${match.relativePath}` : `/images_BHT/${match.relativePath}`,
+                relativePath: `images_BHT/${match.relativePath}`,
+                reused: true,
+                sizeBytes: match.sizeBytes,
+                altText: match.altText?.trim() || autoAltText,
+              });
+            }
+          }
         }
-      }
+        return null;
+      };
+
+      const sourceBuffer = checkedSvgBuffer ?? Buffer.from(await file.arrayBuffer());
+      const rawReuse = await findReusableLocalMedia(hashBuffer(sourceBuffer));
+      if (rawReuse) return rawReuse;
+
       const transformed = await optimizeImage(sourceBuffer, cleanExt);
       const buffer = transformed.buffer;
       const sha = hashBuffer(buffer);
-      // Content-addressed reuse ensures selecting the same file cannot create a duplicate.
-      const matches = await db.select().from(mediaFiles).where(and(eq(mediaFiles.contentHash,sha), eq(mediaFiles.status,'active'))).limit(10);
-      for (const match of matches) {
-        if (match.storage === 'local' || match.storage === 'public') {
-          const exists = await fs.stat(path.join(match.storage==='local'?getMediaRoot():path.join(process.cwd(),'public','images_BHT'),match.relativePath)).then(s=>s.isFile()).catch(()=>false);
-          if (exists) return NextResponse.json({success:true,url:cleanExt==='.svg'?`/media/${match.relativePath}`:`/images_BHT/${match.relativePath}`,relativePath:`images_BHT/${match.relativePath}`,reused:true,sizeBytes:match.sizeBytes});
-        }
-      }
+      // Reuse only matching content with the requested name and folder.
+      const optimizedReuse = await findReusableLocalMedia(sha);
+      if (optimizedReuse) return optimizedReuse;
       const storageRoot = getMediaRoot();
       const targetDir = path.join(storageRoot, subfolder);
       await fs.mkdir(targetDir, { recursive: true });
 
-      let finalFilename = `${safeBaseName}${transformed.extension}`;
-      let targetFilePath = path.join(targetDir, finalFilename);
-      for (let suffix = 1; suffix <= 999; suffix++) {
-        const exists = await fs.stat(targetFilePath).then(() => true).catch(() => false);
-        if (!exists) break;
-        finalFilename = `${safeBaseName}-${suffix}${transformed.extension}`;
+      let finalFilename = '';
+      let targetFilePath = '';
+      let written = false;
+      const publicDir = path.join(process.cwd(), 'public', 'images_BHT', subfolder);
+      for (let suffix = 0; suffix <= 999; suffix++) {
+        finalFilename = `${safeBaseName}${suffix ? `-${suffix}` : ''}${transformed.extension}`;
         targetFilePath = path.join(targetDir, finalFilename);
+        if (publicDir !== targetDir && await fs.stat(path.join(publicDir, finalFilename)).then(() => true).catch(() => false)) continue;
+        const [reserved] = await db.select({ id: mediaFiles.id }).from(mediaFiles).where(eq(mediaFiles.relativePath, `${subfolder}/${finalFilename}`)).limit(1);
+        if (reserved) continue;
+        try { await fs.writeFile(targetFilePath, buffer, { flag: 'wx' }); written = true; break; }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
       }
-
-      await fs.writeFile(targetFilePath, buffer, {flag:'wx'});
+      if (!written) throw new Error('No available filename');
       const relative = `${subfolder}/${finalFilename}`;
       try {
         await db.insert(mediaFiles).values({name:finalFilename, relativePath:relative, altText:autoAltText, contentHash:sha,sizeBytes:buffer.length,mimeType:transformed.extension==='.webp'?'image/webp':cleanExt==='.svg'?'image/svg+xml':file.type||'application/octet-stream', storage:'local'});
@@ -251,13 +291,15 @@ export async function POST(req: NextRequest) {
       const publicUrl = cleanExt === '.svg' ? `/media/${subfolder}/${finalFilename}` : `/images_BHT/${subfolder}/${finalFilename}`;
       const relativePath = `images_BHT/${subfolder}/${finalFilename}`;
 
-      await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${finalFilename} to persistent storage`});
+      revalidateTag('media-alt', 'max');
+        await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${finalFilename} to persistent storage`});
       return NextResponse.json({
         success: true,
         url: publicUrl,
         relativePath,
         sizeBytes: buffer.length,
         optimized: transformed.optimized,
+        altText: autoAltText,
       });
     } catch (fsErr: any) {
       // If local filesystem is read-only (EROFS) and Blob wasn't configured

@@ -1,6 +1,7 @@
 "use client";
 
-import Image from "next/image";
+import { MediaImg } from '@/components/MediaImage';
+import Image from '@/components/MediaImage';
 
 interface MarqueeTrackProps {
   type: "travel" | "airline" | "hotel";
@@ -32,7 +33,7 @@ export default function MarqueeTrack({ type, images, speedMs = 35000, direction 
             <div className={`marquee-item ${cardStyle ? 'p-3' : ''}`} key={idx}>
               <div className={`w-full h-full flex items-center justify-center ${cardStyle ? '' : ''}`}>
                 {img.src.startsWith('data:') ? (
-                  <img
+                  <MediaImg
                     src={img.src}
                     alt={img.alt || "Partner logo"}
                     className="w-auto h-auto max-h-[60px] max-w-full object-contain"

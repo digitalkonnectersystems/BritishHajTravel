@@ -1,3 +1,4 @@
+import { MediaImg } from '@/components/MediaImage';
 import { getBlogsList } from '@/actions/blogActions';
 import PageBanner from '@/components/PageBanner';
 import Link from 'next/link';
@@ -81,7 +82,7 @@ export default async function BlogsListingPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 min-h-[380px]">
                 {/* Image */}
                 <div className="relative overflow-hidden min-h-[260px]">
-                  <img
+                  <MediaImg
                     src={getBlogFeaturedImage(featured.featuredImage)}
                     alt={featured.title}
                     className="w-full h-full object-cover absolute inset-0 group-hover:scale-105 transition-transform duration-700"

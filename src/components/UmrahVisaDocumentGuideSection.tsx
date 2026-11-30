@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from '@/components/MediaImage';
 
 const defaultCards = [
   { image: "/img/saudi-visa-2.webp", tone: "good", title: "Good Example", bullets: ["Shows all 4 corners", "All details are fully legible", "Passport is signed"] },

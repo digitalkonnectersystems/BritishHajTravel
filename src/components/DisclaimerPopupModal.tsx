@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImg } from '@/components/MediaImage';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
@@ -87,7 +88,7 @@ export default function DisclaimerPopupModal() {
         </button>
 
         <div className="w-full rounded-2xl overflow-hidden mb-4 max-h-[70vh] flex items-center justify-center bg-slate-100">
-          <img src={image} alt={altText} className="w-full h-auto object-contain" />
+          <MediaImg src={image} alt={altText} className="w-full h-auto object-contain" />
         </div>
 
         <button

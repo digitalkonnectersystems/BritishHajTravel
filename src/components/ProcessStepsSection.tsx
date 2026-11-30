@@ -15,7 +15,7 @@ export default function ProcessStepsSection({ data = {} }: { data?: any }) {
         backgroundImage: `linear-gradient(90deg, rgba(3, 19, 65, .0), rgba(3, 19, 65, .0)), url("${backgroundImage.replace(/"/g, "'")}")`,
         backgroundPosition: data.backgroundPosition || 'center',
         backgroundSize: data.backgroundSize || 'cover',
-      } : { backgroundColor: '#064e3b' }}
+      } : { backgroundColor: '#020E43' }}
     >
       <div className="relative z-10 mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-10 px-5 md:grid-cols-2">
         <div className="space-y-6">

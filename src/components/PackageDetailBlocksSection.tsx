@@ -1,4 +1,5 @@
 'use client';
+import { MediaImg } from '@/components/MediaImage';
 import { useEffect, useState } from 'react';
 import { getPackagesByIds } from '@/actions/packageActions';
 import { usePriceFormatter } from '@/components/CurrencyProvider';
@@ -37,7 +38,7 @@ export default function PackageDetailBlocksSection({ data }: { data: any }) {
       {enabled('showFlight') && (card.flightRoute || details.flightRoute) && <div className="rounded-xl bg-blue-50 border p-5"><h3 className="font-bold text-primary mb-2">Flight Route</h3><p>{card.flightRoute || details.flightRoute}</p></div>}
       {enabled('showHotels') && hotels.length > 0 && <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {hotels.map((hotel) => <article key={hotel.id} className="rounded-2xl border overflow-hidden bg-white shadow-sm">
-          {hotel.image && <img className="w-full h-48 object-cover" loading="lazy" src={hotel.image} alt={hotel.name || hotel.label} />}
+          {hotel.image && <MediaImg className="w-full h-48 object-cover" loading="lazy" src={hotel.image} alt={hotel.name || hotel.label} />}
           <div className="p-5"><h3 className="font-bold text-primary text-lg">{hotel.label}</h3><p className="font-semibold">{hotel.name}</p>
             {hotel.location && <p className="text-sm text-slate-600">{hotel.location}</p>}
             {hotel.description && <p className="text-sm text-slate-600 whitespace-pre-line">{hotel.description}</p>}
@@ -65,7 +66,7 @@ export default function PackageDetailBlocksSection({ data }: { data: any }) {
           {gallery.map((item: any, i: number) => {
             const src = typeof item === 'string' ? item : (item?.url || item?.src || item?.image || '');
             return typeof src === 'string' && (/^https:\/\//.test(src) || /^\/(?!\/)/.test(src)) ?
-              <img key={i} src={src} alt={typeof item === 'object' && item?.alt ? item.alt : `Package gallery image ${i + 1}`} loading="lazy" className="w-full h-52 object-cover rounded-lg" /> : null;
+              <MediaImg key={i} src={src} alt={typeof item === 'object' && item?.alt ? item.alt : undefined} loading="lazy" className="w-full h-52 object-cover rounded-lg" /> : null;
           })}
         </div>
       </div>}

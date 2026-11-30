@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/MediaImage';
 import Link from 'next/link';
 import { ArrowUpRight, Globe2, Landmark, Plane, Ship } from 'lucide-react';
 import { safeTravelCardHref, type FeaturedTravelCard, type FeaturedTravelSectionData } from '@/lib/featuredTravelExperiences';

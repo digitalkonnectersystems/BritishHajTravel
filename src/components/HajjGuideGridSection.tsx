@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImg } from '@/components/MediaImage';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { getHajjGuideGridItems, type HajjGuideGridItem } from '@/actions/hajjGuideGridActions';
@@ -51,7 +52,7 @@ export default function HajjGuideGridSection({ data, items }: Props) {
               <>
                 <div className="relative aspect-[7/5] w-full bg-white">
                   {card.imageUrl ? (
-                    <img src={card.imageUrl} alt={card.altText || card.title} loading="lazy" className="h-full w-full object-contain" />
+                    <MediaImg src={card.imageUrl} alt={card.altText || card.title} loading="lazy" className="h-full w-full object-contain" />
                   ) : (
                     <div className="flex h-full items-center justify-center px-3 text-center text-[12px] font-extrabold uppercase leading-5 text-[#020e43]">
                       {card.title}

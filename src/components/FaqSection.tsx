@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaImg } from '@/components/MediaImage';
 import { useState } from "react";
 import { getGuideVideoEmbedUrl } from "@/components/GuideVideoSection";
 
@@ -85,7 +86,7 @@ export default function FaqSection({ data = {} }: FaqSectionProps) {
                       <div className="space-y-5">
                         {item.answerBlocks.map((block, blockIndex) => {
                           if (block.type === "image" && block.url) {
-                            return <img key={blockIndex} src={block.url} alt={block.alt || ""} className="mx-auto max-h-[520px] w-full rounded-xl object-contain" />;
+                            return <MediaImg key={blockIndex} src={block.url} alt={block.alt} className="mx-auto max-h-[520px] w-full rounded-xl object-contain" />;
                           }
                           if (block.type === "video" && block.url) {
                             const embedUrl = getGuideVideoEmbedUrl(block.url);

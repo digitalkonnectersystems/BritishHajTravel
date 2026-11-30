@@ -1,8 +1,9 @@
 "use client";
 
+import { MediaImg } from '@/components/MediaImage';
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import Image from '@/components/MediaImage';
 import { usePathname } from "next/navigation";
 import { normalizeFlightUrl } from "@/lib/flightUrl";
 import { Menu, X } from "lucide-react";
@@ -99,7 +100,7 @@ export default function Header({ initialNavItems = DEFAULT_NAV_ITEMS, initialIde
             <Link href="/" onClick={closeMenu} className="block">
               {identityData?.logo ? (
                 identityData.logo.startsWith("data:") ? (
-                  <img
+                  <MediaImg
                     src={identityData.logo}
                     alt={identityData.logoAlt || identityData.siteName || "British Hajj Travel Logo"}
                     className="max-h-[60px] w-full object-contain"
@@ -133,7 +134,7 @@ export default function Header({ initialNavItems = DEFAULT_NAV_ITEMS, initialIde
             <Link href="/" onClick={closeMenu} className="block">
               {identityData?.logo ? (
                 identityData.logo.startsWith("data:") ? (
-                  <img
+                  <MediaImg
                     src={identityData.logo}
                     alt={identityData.logoAlt || identityData.siteName || "British Hajj Travel Logo"}
                     className="max-h-[60px] w-full object-contain"
@@ -265,7 +266,7 @@ export default function Header({ initialNavItems = DEFAULT_NAV_ITEMS, initialIde
                 className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 shadow-sm"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25D366]">
-                  <Image src="/img/whatsapp.svg" alt="" width={25} height={25} />
+                  <Image src="/img/whatsapp.svg" alt="" decorative width={25} height={25} />
                 </span>
                 <span>
                   <span className="block text-[10px] font-bold uppercase text-gray-400">{whatsappLabel}</span>
@@ -286,7 +287,7 @@ export default function Header({ initialNavItems = DEFAULT_NAV_ITEMS, initialIde
             >
               <Image
                 src="/img/whatsapp.svg"
-                alt=""
+                alt="" decorative
                 width={40}
                 height={40}
                 className="transition-opacity group-hover:opacity-80"

@@ -1,3 +1,4 @@
+import { filenameAlt } from './mediaAlt';
 /**
  * Client function to upload a file to local storage via /api/admin/upload route.
  */
@@ -23,12 +24,13 @@ async function prepareImageForUpload(file: File): Promise<File> {
   }
 }
 
-export async function uploadFile(file: File, subfolder: string = 'uploads'): Promise<string | null> {
+export async function uploadFile(file: File, subfolder: string = 'uploads', altText?: string): Promise<string | null> {
   try {
     const preparedFile = await prepareImageForUpload(file);
     const formData = new FormData();
     formData.append('file', preparedFile);
     formData.append('subfolder', subfolder);
+    if (altText?.trim()) formData.append('altText', altText.trim());
 
     const res = await fetch('/api/admin/upload', {
       method: 'POST',
@@ -99,25 +101,6 @@ export function sanitizeMediaUrl(url: string): string {
 /**
  * Auto-generates clean, SEO-optimized Alt Text for any uploaded image file or path across all CRUDs.
  */
-export function generateAutoAltText(fileOrName: File | string, contextTitle?: string): string {
-  if (contextTitle && contextTitle.trim()) {
-    const cleanContext = contextTitle.replace(/[^a-zA-Z0-9\s-]/g, '').trim();
-    return `Official ${cleanContext} - British Hajj Travel UK`;
-  }
-
-  const filename = typeof fileOrName === 'string' ? fileOrName : fileOrName.name;
-  if (!filename) return 'British Hajj Travel UK Image';
-
-  // Strip path and extension
-  const basename = filename.split('/').pop()?.split('\\').pop() || filename;
-  const nameWithoutExt = basename.replace(/\.[^/.]+$/, '');
-
-  // Convert filename slug/snake_case to clean Title Case
-  const cleanName = nameWithoutExt
-    .replace(/[-_]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^\w/, (c) => c.toUpperCase())
-    .trim();
-
-  return `${cleanName} - British Hajj Travel UK`;
+export function generateAutoAltText(fileOrName: File | string, _contextTitle?: string): string {
+  return filenameAlt(typeof fileOrName === 'string' ? fileOrName : fileOrName.name);
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImg } from '@/components/MediaImage';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { X, ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react';
@@ -54,12 +55,12 @@ export default function PackageBrochuresSection({ data, pageData }: PackageBroch
   const brochures: { src: string; alt: string; link?: string }[] = rawList
     .map((item) => {
       if (typeof item === 'string') {
-        return { src: item.trim(), alt: 'Package Brochure' };
+        return { src: item.trim(), alt: '' };
       }
       if (item && typeof item === 'object' && item.image) {
         return {
           src: item.image.trim(),
-          alt: item.alt || item.title || 'Package Brochure',
+          alt: item.alt || item.title || '',
           link: item.link || item.url || '',
         };
       }
@@ -149,7 +150,7 @@ export default function PackageBrochuresSection({ data, pageData }: PackageBroch
                 onClick={() => setPopupIdx(0)}
                 className="w-full max-w-2xl bg-white rounded-2xl md:rounded-3xl overflow-hidden shadow-xl border border-slate-200/80 transition-all duration-300 hover:shadow-2xl group cursor-pointer"
               >
-                <img
+                <MediaImg
                   src={brochures[0].src}
                   alt={brochures[0].alt}
                   className="w-full h-auto block select-none transition-transform duration-500 group-hover:scale-[1.01]"
@@ -168,7 +169,7 @@ export default function PackageBrochuresSection({ data, pageData }: PackageBroch
                     : ''
                     }`}
                 >
-                  <img
+                  <MediaImg
                     src={item.src}
                     alt={item.alt}
                     className={`w-full block select-none transition-transform duration-500 group-hover:scale-[1.01] ${isSingle && isHotelsPage ? 'h-auto' : 'h-full object-cover flex-1'
@@ -326,7 +327,7 @@ export default function PackageBrochuresSection({ data, pageData }: PackageBroch
                 lastTapRef.current = now;
               }}
             >
-              <img
+              <MediaImg
                 src={brochures[popupIdx].src}
                 alt={brochures[popupIdx].alt}
                 className="block select-none"

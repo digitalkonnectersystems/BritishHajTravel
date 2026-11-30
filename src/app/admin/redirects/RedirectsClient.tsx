@@ -1,24 +1,45 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FileSpreadsheet, Pencil, Trash2 } from 'lucide-react';
 import {
-  listRedirectsAction, saveRedirectAction, disableRedirectAction,
-  enableRedirectAction, deleteRedirectAction, updateNotFoundHitStatusAction,
+  AlertTriangle,
+  ArrowUpRight,
+  Bot,
+  Check,
+  Clock,
+  CornerDownRight,
+  Download,
+  FileSpreadsheet,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  listRedirectsAction,
+  saveRedirectAction,
+  disableRedirectAction,
+  enableRedirectAction,
+  deleteRedirectAction,
+  updateNotFoundHitStatusAction,
   deleteNotFoundHitAction,
 } from '@/actions/redirectActions';
 import { WaveAnalyticsChart, chartDays, dailySeries } from '@/components/admin/WaveAnalyticsChart';
+import ModalPortal from '@/components/ui/ModalPortal';
 
 type RedirectSnapshot = Awaited<ReturnType<typeof listRedirectsAction>>;
 type Rule = RedirectSnapshot['rules'][number];
 type Hit = RedirectSnapshot['hits'][number];
+type TopPath = RedirectSnapshot['topPaths'][number];
 type RedirectStats = RedirectSnapshot['stats'];
 
 const REDIRECT_CODES = [
-  { code: 301, label: '301 — Moved Permanently (Permanent Redirect)' },
-  { code: 308, label: '308 — Permanent Redirect (Method Preserved)' },
-  { code: 302, label: '302 — Found (Temporary Redirect)' },
-  { code: 307, label: '307 — Temporary Redirect (Method Preserved)' },
+  { code: 301, label: '301 Moved Permanently (SEO Standard)' },
+  { code: 308, label: '308 Permanent Redirect (Method Preserved)' },
+  { code: 302, label: '302 Found (Temporary)' },
+  { code: 307, label: '307 Temporary Redirect (Method Preserved)' },
 ] as const;
 
 function getCodeBadge(code: number) {
@@ -53,7 +74,57 @@ function getCodeBadge(code: number) {
 
 function formatHitDate(value: Date | string | null | undefined): string {
   const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleString('en-GB') : '—';
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+}
+
+function formatRelativeAge(value: Date | string | null | undefined, nowMs: number): string {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '';
+  const diffSec = Math.max(0, Math.floor((nowMs - date.getTime()) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  const diffMonths = Math.floor(diffDays / 30);
+  return `${diffMonths}mo ago`;
+}
+
+function toNavigableHref(rawUrl: string): string | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/')) return trimmed;
+  return null;
+}
+
+function UrlCapsuleArrow({ url, title = 'Open URL in new tab' }: { url: string; title?: string }) {
+  const href = toNavigableHref(url);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={title}
+      aria-label={`${title}: ${url}`}
+      onClick={(e) => e.stopPropagation()}
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-slate-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-100 hover:text-blue-700"
+    >
+      <ArrowUpRight className="h-3 w-3" />
+    </a>
+  );
 }
 
 type ExportCell = string | number;
@@ -97,44 +168,48 @@ export default function RedirectsClient({
   initialRules,
   initialHits,
   initialStats,
+  initialTopPaths,
+  initialDailyPaths,
+  initialNowMs,
 }: {
   initialRules: Rule[];
   initialHits: Hit[];
   initialStats?: RedirectStats;
+  initialTopPaths: TopPath[];
+  initialDailyPaths: { day: string; count: number }[];
+  initialNowMs: number;
 }) {
   const [rules, setRules] = useState(initialRules);
   const [hits, setHits] = useState(initialHits);
+  const [topPaths, setTopPaths] = useState(initialTopPaths);
+  const [dailyPaths, setDailyPaths] = useState(initialDailyPaths);
+  const [nowMs, setNowMs] = useState(initialNowMs);
   const [stats, setStats] = useState<RedirectStats>(
     initialStats ?? {
       totalHits: initialHits.length,
       unresolvedHits: initialHits.filter(h => h.status === 'unresolved').length,
       resolvedHits: initialHits.filter(h => h.status === 'resolved').length,
+      ignoredHits: initialHits.filter(h => h.status === 'ignored').length,
     }
   );
-  const [source, setSource] = useState('');
-  const [destination, setDestination] = useState('');
-  const [httpCode, setCode] = useState<number>(301);
-  const [editing, setEditing] = useState<number | undefined>();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<'404' | 'redirects'>('404');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [codeFilter, setCodeFilter] = useState<string>('all');
-  const [lastSynced, setLastSynced] = useState<string>('');
+  const [trafficFilter, setTrafficFilter] = useState('all');
+  const [codeFilter, setCodeFilter] = useState('all');
+  const [lastSynced, setLastSynced] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const sourceInputRef = useRef<HTMLInputElement>(null);
-  const [isSourceHighlighted, setIsSourceHighlighted] = useState(false);
-
-  const scrollToSourceInput = useCallback(() => {
-    if (sourceInputRef.current) {
-      sourceInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      sourceInputRef.current.focus({ preventScroll: true });
-      setIsSourceHighlighted(true);
-      setTimeout(() => setIsSourceHighlighted(false), 2000);
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, []);
+  // Popup modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<number | undefined>();
+  const [source, setSource] = useState('');
+  const [destination, setDestination] = useState('');
+  const [httpCode, setHttpCode] = useState<number>(301);
+  const [notes, setNotes] = useState('');
+  const [modalError, setModalError] = useState('');
 
   const refresh = useCallback(async () => {
     try {
@@ -142,55 +217,137 @@ export default function RedirectsClient({
       setRules(data.rules);
       setHits(data.hits);
       setStats(data.stats);
+      setTopPaths(data.topPaths);
+      setDailyPaths(data.dailyPaths);
+      setNowMs(Date.now());
       setLastSynced(new Date().toLocaleTimeString());
     } catch {
       setError('Could not refresh redirect data. Check the database and try again.');
     }
   }, []);
 
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !busy) void refresh();
+      if (document.visibilityState === 'visible' && !busyRef.current) {
+        void refresh();
+      } else {
+        setNowMs(Date.now());
+      }
     }, 30000);
     return () => window.clearInterval(id);
-  }, [refresh, busy]);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) setModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen, busy]);
+
+  const openCreateModal = useCallback((prefill?: {
+    id?: number;
+    sourcePath?: string;
+    destinationPath?: string;
+    httpCode?: number;
+    notes?: string | null;
+  }) => {
+    setEditing(prefill?.id);
+    setSource(prefill?.sourcePath ?? '');
+    setDestination(prefill?.destinationPath ?? '');
+    setHttpCode(prefill?.httpCode ?? 301);
+    setNotes(prefill?.notes ?? '');
+    setModalError('');
+    setModalOpen(true);
+  }, []);
+
+  const closeModal = useCallback(() => {
+    if (busy) return;
+    setModalOpen(false);
+    setModalError('');
+  }, [busy]);
 
   const days = useMemo(() => chartDays(14), []);
-  const topPaths = useMemo(() => [...hits].sort((a, b) => Number(b.hits || 0) - Number(a.hits || 0)).slice(0, 8), [hits]);
-  const lastSeenPaths = dailySeries(hits, days.keys, h => h.lastSeen);
-  const createdRules = dailySeries(rules, days.keys, r => r.createdAt);
+  const lastSeenPaths = useMemo(
+    () => days.keys.map(key => dailyPaths.find(row => row.day === key)?.count || 0),
+    [days.keys, dailyPaths]
+  );
+  const createdRules = useMemo(() => dailySeries(rules, days.keys, r => r.createdAt), [rules, days.keys]);
 
   const filteredRules = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return rules.filter(r => {
       const matchesStatus = statusFilter === 'all' || r.status === statusFilter;
       const matchesCode = codeFilter === 'all' || String(r.httpCode) === codeFilter;
-      const matchesSearch = `${r.sourcePath} ${r.destinationPath}`.toLowerCase().includes(search.toLowerCase());
+      const matchesSearch =
+        !q ||
+        `${r.sourcePath} ${r.destinationPath} ${r.notes || ''}`.toLowerCase().includes(q);
       return matchesStatus && matchesCode && matchesSearch;
     });
   }, [rules, statusFilter, codeFilter, search]);
 
   const filteredHits = useMemo(() => {
-    return hits.filter(h => `${h.requestPath}`.toLowerCase().includes(search.toLowerCase()));
-  }, [hits, search]);
+    const q = search.trim().toLowerCase();
+    return hits.filter(h => {
+      const matchesStatus = statusFilter === 'all' || h.status === statusFilter;
+      const traffic = (h.trafficType || 'unknown').toLowerCase();
+      const matchesTraffic =
+        trafficFilter === 'all' ||
+        (trafficFilter === 'human' && traffic === 'human') ||
+        (trafficFilter === 'bot' && traffic !== 'human') ||
+        traffic === trafficFilter.toLowerCase();
+      const matchesSearch =
+        !q ||
+        `${h.requestPath} ${h.linkedRedirectTarget || ''} ${h.referer || ''} ${h.trafficType || ''}`
+          .toLowerCase()
+          .includes(q);
+      return matchesStatus && matchesTraffic && matchesSearch;
+    });
+  }, [hits, statusFilter, trafficFilter, search]);
 
   const exportRows = () => ({
-    rules: filteredRules.map(r => [r.sourcePath, r.destinationPath, r.httpCode, r.status, formatHitDate(r.createdAt)] as ExportCell[]),
-    hits: filteredHits.map(h => [h.requestPath, Number(h.hits || 0), h.status, formatHitDate(h.lastSeen)] as ExportCell[]),
+    rules: filteredRules.map(r => [
+      r.sourcePath,
+      r.destinationPath,
+      r.httpCode,
+      r.status,
+      Number(r.hits || 0),
+      r.notes || '',
+      formatHitDate(r.createdAt),
+    ] as ExportCell[]),
+    hits: filteredHits.map(h => [
+      h.requestPath,
+      h.linkedRedirectTarget || '',
+      h.status,
+      h.trafficType || 'unknown',
+      Number(h.hits || 0),
+      h.referer || 'Direct / Unknown',
+      formatHitDate(h.lastSeen),
+    ] as ExportCell[]),
   });
 
   const exportCsv = () => {
     const { rules: ruleRows, hits: hitRows } = exportRows();
-    const rows: ExportCell[][] = [
-      ['Redirect Rules'],
-      ['Source Path', 'Destination Path', 'HTTP Code', 'Status', 'Created At'],
-      ...ruleRows,
-      [],
-      ['Unmatched CMS Paths'],
-      ['Request Path', 'Hits', 'Status', 'Last Seen'],
-      ...hitRows,
-    ];
+    const rows: ExportCell[][] =
+      activeTab === '404'
+        ? [
+            ['Broken URL Path', 'Redirects To', 'Status', 'Traffic Type', 'Hits', 'Referer / Source', 'Last Detected'],
+            ...hitRows,
+          ]
+        : [
+            ['Source Path', 'Destination Target', 'HTTP Code', 'Status', 'Hits', 'Notes', 'Created At'],
+            ...ruleRows,
+          ];
+    const filename =
+      activeTab === '404' ? '404-detections.csv' : 'url-redirects.csv';
     const csv = `\uFEFF${rows.map(row => row.map(escapeCsvCell).join(',')).join('\r\n')}`;
-    downloadFile('redirects-and-unmatched-paths.csv', csv, 'text/csv;charset=utf-8');
+    downloadFile(filename, csv, 'text/csv;charset=utf-8');
   };
 
   const exportExcel = () => {
@@ -199,16 +356,16 @@ export default function RedirectsClient({
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
   <Styles><Style ss:ID="Header"><Font ss:Bold="1"/></Style></Styles>
-  <Worksheet ss:Name="Redirect Rules"><Table>
-    ${xmlRow(['Source Path', 'Destination Path', 'HTTP Code', 'Status', 'Created At'], true)}
-    ${ruleRows.map(row => xmlRow(row)).join('')}
-  </Table></Worksheet>
-  <Worksheet ss:Name="Unmatched CMS Paths"><Table>
-    ${xmlRow(['Request Path', 'Hits', 'Status', 'Last Seen'], true)}
+  <Worksheet ss:Name="404 Pages"><Table>
+    ${xmlRow(['Broken URL Path', 'Redirects To', 'Status', 'Traffic Type', 'Hits', 'Referer / Source', 'Last Detected'], true)}
     ${hitRows.map(row => xmlRow(row)).join('')}
   </Table></Worksheet>
+  <Worksheet ss:Name="URL Redirects"><Table>
+    ${xmlRow(['Source Path', 'Destination Target', 'HTTP Code', 'Status', 'Hits', 'Notes', 'Created At'], true)}
+    ${ruleRows.map(row => xmlRow(row)).join('')}
+  </Table></Worksheet>
 </Workbook>`;
-    downloadFile('redirects-and-unmatched-paths.xls', workbook, 'application/vnd.ms-excel;charset=utf-8');
+    downloadFile('redirects-and-404-pages.xls', workbook, 'application/vnd.ms-excel;charset=utf-8');
   };
 
   async function perform(action: () => Promise<{ success: boolean; error?: string }>) {
@@ -230,101 +387,79 @@ export default function RedirectsClient({
     }
   }
 
-  const resetForm = useCallback(() => {
-    setEditing(undefined);
-    setSource('');
-    setDestination('');
-    setCode(301);
-  }, []);
+  async function handleModalSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setModalError('');
+    try {
+      const result = await saveRedirectAction({
+        id: editing,
+        sourcePath: source,
+        destinationPath: destination,
+        httpCode,
+        notes,
+      });
+      if (!result.success) {
+        setModalError(result.error || 'Could not save redirect.');
+        return;
+      }
+      await refresh();
+      setModalOpen(false);
+    } catch {
+      setModalError('The request failed. Please check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const handleTabChange = (tab: '404' | 'redirects') => {
+    setActiveTab(tab);
+    setStatusFilter('all');
+  };
+
+  const activeExportCount = activeTab === '404' ? filteredHits.length : filteredRules.length;
 
   return (
     <div className="space-y-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Redirects &amp; 404 Center</h1>
-          <p className="text-sm text-gray-500">Database-backed redirect rules and unmatched CMS paths. Changes update without reloading.</p>
+          <p className="text-sm text-gray-500">
+            Monitor 404 detections in real time and manage canonical URL redirect rules.
+          </p>
         </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void refresh()}
-          className="rounded-xl bg-[#071644] px-4 py-2 text-xs font-bold text-white transition-opacity disabled:opacity-60"
-        >
-          Refresh data
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void refresh()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
+            Refresh data
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => openCreateModal()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#020E43] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Redirect Rule
+          </button>
+        </div>
       </div>
 
-      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      {lastSynced && <p aria-live="polite" className="text-xs text-gray-500">Last synced at {lastSynced} (auto-refresh every 30 seconds while visible)</p>}
-
-      <form
-        onSubmit={async e => {
-          e.preventDefault();
-          if (await perform(() => saveRedirectAction({ id: editing, sourcePath: source, destinationPath: destination, httpCode }))) {
-            resetForm();
-          }
-        }}
-        className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-4"
-      >
-        <label className="text-sm font-semibold text-slate-800">
-          Broken URL
-          <input
-            ref={sourceInputRef}
-            required
-            value={source}
-            onChange={e => setSource(e.target.value)}
-            placeholder="/old-page"
-            className={`mt-2 w-full rounded-lg border p-2 text-sm transition-all duration-300 outline-none ${
-              isSourceHighlighted
-                ? 'border-blue-500 bg-blue-50/50 ring-4 ring-blue-500/25'
-                : 'border-slate-200 focus:border-[#071644] focus:ring-2 focus:ring-[#071644]/10'
-            }`}
-          />
-        </label>
-        <label className="text-sm font-semibold text-slate-800">
-          Redirect to
-          <input
-            required
-            value={destination}
-            onChange={e => setDestination(e.target.value)}
-            placeholder="/new-page"
-            className="mt-2 w-full rounded-lg border border-slate-200 p-2 text-sm outline-none transition-all focus:border-[#071644] focus:ring-2 focus:ring-[#071644]/10"
-          />
-        </label>
-        <label className="text-sm font-semibold text-slate-800">
-          HTTP Code
-          <select
-            id="http-code-select"
-            className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm font-medium text-slate-800 outline-none cursor-pointer transition-all focus:border-[#071644] focus:ring-2 focus:ring-[#071644]/10"
-            value={httpCode}
-            onChange={e => setCode(Number(e.target.value))}
-          >
-            {REDIRECT_CODES.map(c => (
-              <option value={c.code} key={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex items-end gap-2">
-          <button
-            disabled={busy}
-            type="submit"
-            className="flex-1 rounded-lg bg-[#071644] px-3 py-2 text-sm font-bold text-white transition-opacity disabled:opacity-60"
-          >
-            {busy ? 'Saving…' : editing ? 'Update redirect' : 'Add redirect'}
-          </button>
-          {editing && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              Cancel
-            </button>
-          )}
-        </div>
-      </form>
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {error}
+        </p>
+      )}
+      {lastSynced && (
+        <p aria-live="polite" className="text-xs text-gray-500">
+          Last synced at {lastSynced} (auto-refresh every 30 seconds while visible)
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         {([
@@ -361,210 +496,584 @@ export default function RedirectsClient({
         />
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <input
-          aria-label="Search redirects and 404 paths"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search paths…"
-          className="min-w-48 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#071644] focus:ring-2 focus:ring-[#071644]/10"
-        />
-        <select
-          aria-label="Filter redirect status"
-          value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none cursor-pointer focus:border-[#071644]"
-        >
-          <option value="all">All redirect statuses</option>
-          <option value="active">Active</option>
-          <option value="disabled">Disabled</option>
-        </select>
-        <select
-          aria-label="Filter HTTP code"
-          value={codeFilter}
-          onChange={e => setCodeFilter(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none cursor-pointer focus:border-[#071644]"
-        >
-          <option value="all">All HTTP codes</option>
-          <option value="301">301 (Permanent Redirect)</option>
-          <option value="308">308 (Permanent - Method Preserved)</option>
-          <option value="302">302 (Temporary Redirect)</option>
-          <option value="307">307 (Temporary - Method Preserved)</option>
-        </select>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-            title="Export the currently filtered redirect rules and unmatched paths as CSV"
-          >
-            <Download className="h-4 w-4" /> Export CSV
-          </button>
-          <button
-            type="button"
-            onClick={exportExcel}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#071644] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#10265d]"
-            title="Export the currently filtered data to an Excel workbook with two worksheets"
-          >
-            <FileSpreadsheet className="h-4 w-4" /> Export Excel
-          </button>
+      {/* KingTravelNextJS-style unified card: Tabs + Toolbar + Table */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-col gap-3 border-b border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+          {/* Pill Tabs */}
+          <div className="inline-flex w-fit items-center gap-1 rounded-xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => handleTabChange('404')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === '404'
+                  ? 'bg-[#020E43] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <AlertTriangle className={`h-3.5 w-3.5 ${activeTab === '404' ? 'text-red-500' : 'text-slate-400'}`} />
+              <span>404 Pages</span>
+              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-extrabold text-red-700">
+                {hits.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange('redirects')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'redirects'
+                  ? 'bg-[#020E43] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CornerDownRight className={`h-3.5 w-3.5 ${activeTab === 'redirects' ? 'text-emerald-700' : 'text-slate-400'}`} />
+              <span>URL Redirects</span>
+              <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-extrabold text-slate-700">
+                {rules.length}
+              </span>
+            </button>
+          </div>
+
+          {/* Search, Filters & Export */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative min-w-[220px] flex-1 sm:flex-initial">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                aria-label="Search path, target, or referer"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search path, target, or referer..."
+                className="w-full rounded-full border border-slate-200 bg-white py-2 pl-8 pr-3.5 text-xs text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10"
+              />
+            </div>
+
+            <select
+              aria-label="Filter status"
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value)}
+              className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none cursor-pointer focus:border-emerald-600"
+            >
+              <option value="all">All Statuses</option>
+              {activeTab === '404' ? (
+                <>
+                  <option value="unresolved">Unresolved</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="ignored">Ignored</option>
+                </>
+              ) : (
+                <>
+                  <option value="active">Active</option>
+                  <option value="disabled">Disabled</option>
+                </>
+              )}
+            </select>
+
+            {activeTab === '404' ? (
+              <select
+                aria-label="Filter traffic type"
+                value={trafficFilter}
+                onChange={e => setTrafficFilter(e.target.value)}
+                className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none cursor-pointer focus:border-emerald-600"
+              >
+                <option value="all">All Traffic Types</option>
+                <option value="human">Human</option>
+                <option value="bot">All Automated Bots</option>
+                <option value="Unknown Automated Bot">Unknown Automated Bot</option>
+                <option value="Googlebot">Googlebot</option>
+                <option value="Bingbot">Bingbot</option>
+              </select>
+            ) : (
+              <select
+                aria-label="Filter HTTP code"
+                value={codeFilter}
+                onChange={e => setCodeFilter(e.target.value)}
+                className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none cursor-pointer focus:border-emerald-600"
+              >
+                <option value="all">All HTTP Codes</option>
+                <option value="301">301 (Permanent)</option>
+                <option value="308">308 (Permanent)</option>
+                <option value="302">302 (Temporary)</option>
+                <option value="307">307 (Temporary)</option>
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#020E43] bg-[#020E43] px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+              title="Export currently filtered rows as CSV"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV ({activeExportCount})
+            </button>
+
+            <button
+              type="button"
+              onClick={exportExcel}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-600 px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-amber-100 cursor-pointer"
+              title="Export both 404 Pages and URL Redirects to Excel"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              Excel
+            </button>
+          </div>
         </div>
-      </div>
 
-      <h2 className="text-lg font-bold text-slate-900">Redirect rules</h2>
-      <div className="overflow-x-auto rounded-xl bg-white shadow-sm border border-slate-200">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/75 text-xs font-bold text-slate-600 uppercase tracking-wider">
-              {['Source', 'Destination', 'Code', 'Status', 'Actions'].map(x => (
-                <th key={x} className="p-3">{x}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filteredRules.map(r => {
-              const badge = getCodeBadge(r.httpCode);
-              return (
-                <tr className="border-t border-slate-100 hover:bg-slate-50/50 transition-colors" key={r.id}>
-                  <td className="p-3 font-mono text-xs text-slate-800">{r.sourcePath}</td>
-                  <td className="p-3 font-mono text-xs text-slate-800">{r.destinationPath}</td>
-                  <td className="p-3">
-                    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${badge.badgeClass}`}>
-                      {badge.label}
-                    </span>
-                  </td>
-                  <td className="p-3">
-                    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
-                      r.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-                    }`}>
-                      {r.status}
-                    </span>
-                  </td>
-                  <td className="p-3 whitespace-nowrap">
-                    <button
-                      disabled={busy}
-                      type="button"
-                      title="Edit redirect"
-                      aria-label="Edit redirect"
-                      className="cursor-pointer inline-flex items-center justify-center p-1.5 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors"
-                      onClick={() => {
-                        setSource(r.sourcePath);
-                        setDestination(r.destinationPath);
-                        setCode(r.httpCode);
-                        setEditing(r.id);
-                        scrollToSourceInput();
-                      }}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    {r.status === 'active' ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="ml-3 text-amber-800 underline hover:text-amber-900 transition-colors cursor-pointer"
-                        onClick={() => void perform(() => disableRedirectAction(r.id))}
-                      >
-                        Disable
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="ml-3 text-emerald-800 underline hover:text-emerald-900 transition-colors cursor-pointer"
-                        onClick={() => void perform(() => enableRedirectAction(r.id))}
-                      >
-                        Enable
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      title="Delete redirect"
-                      aria-label="Delete redirect"
-                      className="ml-2 inline-flex items-center justify-center p-1.5 rounded-lg text-red-600 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer"
-                      onClick={() => {
-                        if (window.confirm(`Archive redirect ${r.sourcePath}?`)) {
-                          void perform(() => deleteRedirectAction(r.id));
-                        }
-                      }}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
+        {activeTab === '404' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-3">Broken URL Path</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-center">Hits</th>
+                  <th className="px-4 py-3">Referer / Source</th>
+                  <th className="px-4 py-3">Last Detected (Real-Time)</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {filteredRules.length === 0 && <p className="p-4 text-sm text-gray-500">No matching redirect rules.</p>}
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredHits.map(h => {
+                  const isHuman = (h.trafficType || '').toLowerCase() === 'human';
+                  const trafficLabel = h.trafficType && h.trafficType !== 'unknown' ? h.trafficType : 'Unknown Automated Bot';
+                  return (
+                    <tr key={h.id} className="align-top transition-colors hover:bg-slate-50/60">
+                      <td className="max-w-[340px] px-4 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <span className="break-all font-mono text-xs font-semibold text-slate-800">
+                            {h.requestPath}
+                          </span>
+                          <UrlCapsuleArrow url={h.requestPath} title="Open broken URL in new tab" />
+                        </div>
+                        {h.linkedRedirectTarget && (
+                          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                            <CornerDownRight className="h-3 w-3 shrink-0" />
+                            <span className="truncate font-mono">
+                              Redirects to: {h.linkedRedirectTarget}
+                            </span>
+                            <UrlCapsuleArrow
+                              url={h.linkedRedirectTarget}
+                              title="Open redirect target in new tab"
+                            />
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1.5">
+                          {h.status === 'resolved' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                              <Check className="h-3 w-3" />
+                              Resolved
+                            </span>
+                          ) : h.status === 'ignored' ? (
+                            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+                              Ignored
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
+                              Unresolved
+                            </span>
+                          )}
+
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              isHuman
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
+                            }`}
+                          >
+                            {!isHuman && <Bot className="h-3 w-3" />}
+                            {trafficLabel}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="inline-flex min-w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-extrabold text-slate-800">
+                          {h.hits}
+                        </span>
+                      </td>
+
+                      <td className="max-w-[220px] px-4 py-3.5 text-xs text-slate-500">
+                        {h.referer ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-mono text-[11px] text-slate-700" title={h.referer}>
+                              {h.referer}
+                            </span>
+                            <UrlCapsuleArrow url={h.referer} title="Open referer in new tab" />
+                          </div>
+                        ) : (
+                          <span className="italic text-slate-400">Direct / Unknown</span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div suppressHydrationWarning className="text-xs font-semibold text-slate-700">
+                          {formatHitDate(h.lastSeen)}
+                        </div>
+                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                          <Clock className="h-3 w-3" />
+                          <span>{formatRelativeAge(h.lastSeen, nowMs)}</span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              openCreateModal({
+                                id: h.linkedRedirectId ?? undefined,
+                                sourcePath: h.requestPath,
+                                destinationPath: h.linkedRedirectTarget ?? '',
+                                httpCode: 301,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+                          >
+                            <CornerDownRight className="h-3.5 w-3.5" />
+                            {h.linkedRedirectId ? 'Edit Redirect' : 'Create Redirect'}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            title={h.status === 'unresolved' ? 'Ignore 404 path' : 'Reopen as unresolved'}
+                            aria-label={h.status === 'unresolved' ? 'Ignore 404 path' : 'Reopen as unresolved'}
+                            onClick={() =>
+                              void perform(() =>
+                                updateNotFoundHitStatusAction(
+                                  h.id,
+                                  h.status === 'unresolved' ? 'ignored' : 'unresolved'
+                                )
+                              )
+                            }
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            title="Delete 404 record"
+                            aria-label="Delete 404 record"
+                            onClick={() => {
+                              if (window.confirm(`Archive 404 record ${h.requestPath}?`)) {
+                                void perform(() => deleteNotFoundHitAction(h.id));
+                              }
+                            }}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filteredHits.length === 0 && (
+              <p className="p-8 text-center text-sm text-gray-500">No matching 404 pages found.</p>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-3">Source Path</th>
+                  <th className="px-4 py-3">Destination Target</th>
+                  <th className="px-4 py-3">HTTP Code</th>
+                  <th className="px-4 py-3">Status &amp; Hits</th>
+                  <th className="px-4 py-3">Notes</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredRules.map(r => {
+                  const badge = getCodeBadge(r.httpCode);
+                  const isExternal = /^https?:\/\//i.test(r.destinationPath);
+                  return (
+                    <tr key={r.id} className="align-top transition-colors hover:bg-slate-50/60">
+                      <td className="max-w-[260px] px-4 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <span className="break-all font-mono text-xs font-semibold text-slate-800">
+                            {r.sourcePath}
+                          </span>
+                          <UrlCapsuleArrow url={r.sourcePath} title="Test source URL in new tab" />
+                        </div>
+                      </td>
+
+                      <td className="max-w-[280px] px-4 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <span className="break-all font-mono text-xs text-emerald-800">
+                            {r.destinationPath}
+                          </span>
+                          <UrlCapsuleArrow
+                            url={r.destinationPath}
+                            title="Open destination target in new tab"
+                          />
+                        </div>
+                        {isExternal && (
+                          <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            External URL
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.badgeClass}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                              r.status === 'active'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {r.status === 'active' ? 'Active' : 'Disabled'}
+                          </span>
+                          <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                            {Number(r.hits || 0)} hits
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="max-w-[200px] px-4 py-3.5 text-xs text-slate-600">
+                        {r.notes ? (
+                          <span className="line-clamp-2" title={r.notes}>
+                            {r.notes}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            disabled={busy}
+                            type="button"
+                            title="Edit redirect"
+                            aria-label="Edit redirect"
+                            className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-100 cursor-pointer"
+                            onClick={() =>
+                              openCreateModal({
+                                id: r.id,
+                                sourcePath: r.sourcePath,
+                                destinationPath: r.destinationPath,
+                                httpCode: r.httpCode,
+                                notes: r.notes,
+                              })
+                            }
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </button>
+
+                          {r.status === 'active' ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer"
+                              onClick={() => void perform(() => disableRedirectAction(r.id))}
+                            >
+                              Disable
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 cursor-pointer"
+                              onClick={() => void perform(() => enableRedirectAction(r.id))}
+                            >
+                              Enable
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            title="Delete redirect"
+                            aria-label="Delete redirect"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-red-500 transition-colors hover:bg-red-50 cursor-pointer"
+                            onClick={() => {
+                              if (window.confirm(`Archive redirect ${r.sourcePath}?`)) {
+                                void perform(() => deleteRedirectAction(r.id));
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filteredRules.length === 0 && (
+              <p className="p-8 text-center text-sm text-gray-500">No matching redirect rules found.</p>
+            )}
+          </div>
+        )}
       </div>
 
-      <h2 className="text-lg font-bold text-slate-900">Unmatched CMS paths</h2>
-      <div className="overflow-x-auto rounded-xl bg-white shadow-sm border border-slate-200">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/75 text-xs font-bold text-slate-600 uppercase tracking-wider">
-              {['URL', 'Hits', 'Status', 'Last seen', 'Actions'].map(x => (
-                <th key={x} className="p-3">{x}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filteredHits.map(h => (
-              <tr key={h.id} className="border-t border-slate-100 hover:bg-slate-50/50 transition-colors">
-                <td className="p-3 font-mono text-xs text-slate-800">{h.requestPath}</td>
-                <td className="p-3 font-semibold text-slate-700">{h.hits}</td>
-                <td className="p-3">
-                  <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
-                    h.status === 'resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                  }`}>
-                    {h.status}
-                  </span>
-                </td>
-                <td className="p-3 whitespace-nowrap text-xs text-slate-500">{formatHitDate(h.lastSeen)}</td>
-                <td className="p-3 whitespace-nowrap">
+      {/* KingTravelNextJS Popup Modal */}
+      {modalOpen && (
+        <ModalPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="redirect-modal-title"
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeModal();
+            }}
+          >
+            <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-7">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 id="redirect-modal-title" className="text-xl font-extrabold text-slate-900">
+                    {editing ? 'Edit Canonical URL Redirect Rule' : 'Add Canonical URL Redirect Rule'}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Point obsolete or broken paths to active canonical pages.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close modal"
+                  onClick={closeModal}
+                  className="rounded-full p-1.5 text-white transition-colors bg-red-600 hover:bg-red-700 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {modalError && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"
+                >
+                  {modalError}
+                </div>
+              )}
+
+              <form onSubmit={handleModalSubmit} className="mt-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="redirect-source-path"
+                    className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
+                  >
+                    Source Path (From)
+                  </label>
+                  <input
+                    id="redirect-source-path"
+                    required
+                    autoFocus
+                    value={source}
+                    onChange={(e) => setSource(e.target.value)}
+                    placeholder="/old-broken-page"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Any request matching this exact path will trigger the redirect.
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="redirect-destination-target"
+                    className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
+                  >
+                    Destination Target (To)
+                  </label>
+                  <input
+                    id="redirect-destination-target"
+                    required
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                    placeholder="/packages/umrah-2026 or https://..."
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Can be an internal path (e.g. /contact) or full external URL.
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="redirect-http-code"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
+                    >
+                      HTTP Status Code
+                    </label>
+                    <select
+                      id="redirect-http-code"
+                      value={httpCode}
+                      onChange={(e) => setHttpCode(Number(e.target.value))}
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-800 outline-none cursor-pointer focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                    >
+                      {REDIRECT_CODES.map(c => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="redirect-internal-notes"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700"
+                    >
+                      Internal Notes (Optional)
+                    </label>
+                    <input
+                      id="redirect-internal-notes"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="e.g. Legacy WordPress migration"
+                      maxLength={500}
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
                   <button
                     type="button"
-                    className="text-blue-800 underline hover:text-blue-900 font-medium transition-colors cursor-pointer"
-                    onClick={() => {
-                      setSource(h.requestPath);
-                      setDestination('');
-                      setCode(301);
-                      setEditing(undefined);
-                      scrollToSourceInput();
-                    }}
-                  >
-                    Create redirect
-                  </button>
-                  <button
                     disabled={busy}
-                    type="button"
-                    className="ml-3 text-emerald-800 underline hover:text-emerald-900 transition-colors cursor-pointer"
-                    onClick={() => void perform(() => updateNotFoundHitStatusAction(h.id, h.status === 'resolved' ? 'unresolved' : 'resolved'))}
+                    onClick={closeModal}
+                    className="rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                   >
-                    {h.status === 'resolved' ? 'Reopen' : 'Resolve'}
+                    Cancel
                   </button>
                   <button
+                    type="submit"
                     disabled={busy}
-                    type="button"
-                    title="Delete 404 record"
-                    aria-label="Delete 404 record"
-                    className="ml-2 inline-flex items-center justify-center p-1.5 rounded-lg text-red-600 bg-red-50 hover:bg-red-100 transition-colors cursor-pointer"
-                    onClick={() => {
-                      if (window.confirm(`Archive 404 record ${h.requestPath}?`)) {
-                        void perform(() => deleteNotFoundHitAction(h.id));
-                      }
-                    }}
+                    className="rounded-full bg-[#020E43] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    {busy ? 'Saving…' : 'Save & Activate Redirect'}
                   </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filteredHits.length === 0 && <p className="p-4 text-sm text-gray-500">No matching 404 paths.</p>}
-      </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }

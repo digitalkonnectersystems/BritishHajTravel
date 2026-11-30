@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImg } from '@/components/MediaImage';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { getFormsSettings } from '@/actions/pageActions';
 import { submitHajjRegistrationEnquiryAction, submitYosrHajjRegistrationEnquiryAction } from '@/lib/publicEnquiryClient';
@@ -136,7 +137,7 @@ export default function HajjRegistrationForm({ sourcePage, branded = false, head
       {!branded && <h2 className="font-serif text-primary text-[clamp(1.5rem,2.2vw,2.25rem)] leading-[0.98] mb-4 text-center">{heading}</h2>}
       <div className="bg-white border border-[#d0d0d0] rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,.18)] p-5 md:p-7">
         {branded && <div className="text-center mb-6 flex flex-wrap items-center justify-center gap-2">
-          <img src="https://britishhajtravel.com/wp-content/uploads/2019/02/bht-logo.png" alt="British Haj Travel Ltd" className={`object-contain h-auto ${variant === 'yosr' ? 'w-full max-w-[400px]' : 'max-w-[160px]'}`} />
+          <MediaImg src="https://britishhajtravel.com/wp-content/uploads/2019/02/bht-logo.png" alt="British Haj Travel Ltd" className={`object-contain h-auto ${variant === 'yosr' ? 'w-full max-w-[400px]' : 'max-w-[160px]'}`} />
           <span className="font-bold text-xl md:text-[22px] text-[#ee1b2b]">{heading}</span>
         </div>}
         <form onSubmit={submit} className="space-y-4" autoComplete="on">

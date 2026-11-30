@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/MediaImage';
 
 export default function CmsBasicSection({ type, data }: { type: string; data: any }) {
   const d = data || {};

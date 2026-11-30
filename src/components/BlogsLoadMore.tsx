@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaImg } from '@/components/MediaImage';
 import { useState } from 'react';
 import Link from 'next/link';
 import { getBlogFeaturedImage } from '@/lib/blogImages';
@@ -41,7 +42,7 @@ export default function BlogsLoadMore({ blogs, initialCount = 11 }: { blogs: any
               className="group flex flex-col rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-lg shadow-gray-200/60 hover:shadow-xl hover:shadow-gray-300/50 hover:-translate-y-1 transition-all duration-400 no-underline blog-card"
             >
               <div className="relative overflow-hidden h-52">
-                <img
+                <MediaImg
                   src={getBlogFeaturedImage(blog.featuredImage)}
                   alt={blog.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-600"
