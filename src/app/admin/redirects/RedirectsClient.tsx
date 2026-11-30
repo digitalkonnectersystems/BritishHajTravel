@@ -12,6 +12,7 @@ import { WaveAnalyticsChart, chartDays, dailySeries } from '@/components/admin/W
 type RedirectSnapshot = Awaited<ReturnType<typeof listRedirectsAction>>;
 type Rule = RedirectSnapshot['rules'][number];
 type Hit = RedirectSnapshot['hits'][number];
+type RedirectStats = RedirectSnapshot['stats'];
 
 const REDIRECT_CODES = [
   { code: 301, label: '301 — Moved Permanently (Permanent Redirect)' },
@@ -92,9 +93,24 @@ function downloadFile(filename: string, content: BlobPart, type: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function RedirectsClient({ initialRules, initialHits }: { initialRules: Rule[]; initialHits: Hit[] }) {
+export default function RedirectsClient({
+  initialRules,
+  initialHits,
+  initialStats,
+}: {
+  initialRules: Rule[];
+  initialHits: Hit[];
+  initialStats?: RedirectStats;
+}) {
   const [rules, setRules] = useState(initialRules);
   const [hits, setHits] = useState(initialHits);
+  const [stats, setStats] = useState<RedirectStats>(
+    initialStats ?? {
+      totalHits: initialHits.length,
+      unresolvedHits: initialHits.filter(h => h.status === 'unresolved').length,
+      resolvedHits: initialHits.filter(h => h.status === 'resolved').length,
+    }
+  );
   const [source, setSource] = useState('');
   const [destination, setDestination] = useState('');
   const [httpCode, setCode] = useState<number>(301);
@@ -125,6 +141,7 @@ export default function RedirectsClient({ initialRules, initialHits }: { initial
       const data = await listRedirectsAction();
       setRules(data.rules);
       setHits(data.hits);
+      setStats(data.stats);
       setLastSynced(new Date().toLocaleTimeString());
     } catch {
       setError('Could not refresh redirect data. Check the database and try again.');
@@ -311,8 +328,8 @@ export default function RedirectsClient({ initialRules, initialHits }: { initial
 
       <div className="grid gap-4 sm:grid-cols-3">
         {([
-          ['404 unique paths', hits.length],
-          ['Unresolved hits', hits.filter(h => h.status === 'unresolved').reduce((a, h) => a + Number(h.hits || 0), 0)],
+          ['404 unique paths', stats.totalHits],
+          ['Unresolved 404 paths', stats.unresolvedHits],
           ['Active redirects', rules.filter(r => r.status === 'active').length],
         ] as const).map(([label, value]) => (
           <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4">

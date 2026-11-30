@@ -132,9 +132,15 @@ export async function POST(req: NextRequest) {
 
     const cleanBaseName = path
       .basename(file.name, originalExt)
-      .toLowerCase()
-      .replace(/[^\w-]/g, '');
-    const uniqueFilename = `${cleanBaseName || 'media'}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}${cleanExt}`;
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    const safeBaseName = cleanBaseName || 'media';
+    const preferredFilename = `${safeBaseName}${cleanExt}`;
+    const rawAltText = (formData.get('altText') as string | null)?.trim() || '';
+    const autoAltText = rawAltText || safeBaseName.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\w/, (c) => c.toUpperCase()).slice(0, 255);
 
     // Provider is explicit; no cross-provider fallback is permitted.
     // An optional remote media server stores media outside Vercel Blob. The remote
@@ -149,7 +155,7 @@ export async function POST(req: NextRequest) {
       }
       try {
         const externalForm = new FormData();
-        externalForm.append('file', safeFile, uniqueFilename);
+        externalForm.append('file', safeFile, preferredFilename);
         externalForm.append('subfolder', subfolder);
         const result = await fetch(endpoint, {
           method: 'POST',
@@ -162,8 +168,8 @@ export async function POST(req: NextRequest) {
         if (!result.ok || !response?.success || typeof response.url !== 'string' || !response.url.startsWith('https://')) {
           throw new Error('The remote media server did not accept this file');
         }
-        await db.insert(mediaFiles).values({name:uniqueFilename,relativePath:response.url,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'remote'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
-        await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${uniqueFilename} to remote storage`});
+        await db.insert(mediaFiles).values({name:preferredFilename,relativePath:response.url,altText:autoAltText,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'remote'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
+        await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${preferredFilename} to remote storage`});
         return NextResponse.json({ success: true, url: response.url, relativePath: response.relativePath || null });
       } catch (error) {
         console.error('Remote media upload failed:', error);
@@ -174,14 +180,14 @@ export async function POST(req: NextRequest) {
     // Existing Blob provider remains available until the remote host is ready.
     if (provider === 'blob' && process.env.BLOB_READ_WRITE_TOKEN) {
       try {
-        const blobPath = `images_BHT/${subfolder}/${uniqueFilename}`;
+        const blobPath = `images_BHT/${subfolder}/${preferredFilename}`;
         const blob = await put(blobPath, safeFile, {
           access: 'public',
           addRandomSuffix: false,
         });
 
-        await db.insert(mediaFiles).values({name:uniqueFilename,relativePath:blob.url,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'blob'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
-        await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${uniqueFilename} to blob storage`});
+        await db.insert(mediaFiles).values({name:preferredFilename,relativePath:blob.url,altText:autoAltText,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'blob'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
+        await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${preferredFilename} to blob storage`});
         return NextResponse.json({
           success: true,
           url: blob.url,
@@ -210,7 +216,6 @@ export async function POST(req: NextRequest) {
       }
       const transformed = await optimizeImage(sourceBuffer, cleanExt);
       const buffer = transformed.buffer;
-      const finalFilename = uniqueFilename.replace(/\.[^.]+$/, transformed.extension);
       const sha = hashBuffer(buffer);
       // Content-addressed reuse ensures selecting the same file cannot create a duplicate.
       const matches = await db.select().from(mediaFiles).where(and(eq(mediaFiles.contentHash,sha), eq(mediaFiles.status,'active'))).limit(10);
@@ -224,11 +229,19 @@ export async function POST(req: NextRequest) {
       const targetDir = path.join(storageRoot, subfolder);
       await fs.mkdir(targetDir, { recursive: true });
 
-      const targetFilePath = path.join(targetDir, finalFilename);
+      let finalFilename = `${safeBaseName}${transformed.extension}`;
+      let targetFilePath = path.join(targetDir, finalFilename);
+      for (let suffix = 1; suffix <= 999; suffix++) {
+        const exists = await fs.stat(targetFilePath).then(() => true).catch(() => false);
+        if (!exists) break;
+        finalFilename = `${safeBaseName}-${suffix}${transformed.extension}`;
+        targetFilePath = path.join(targetDir, finalFilename);
+      }
+
       await fs.writeFile(targetFilePath, buffer, {flag:'wx'});
       const relative = `${subfolder}/${finalFilename}`;
       try {
-        await db.insert(mediaFiles).values({name:finalFilename, relativePath:relative,contentHash:sha,sizeBytes:buffer.length,mimeType:transformed.extension==='.webp'?'image/webp':cleanExt==='.svg'?'image/svg+xml':file.type||'application/octet-stream', storage:'local'});
+        await db.insert(mediaFiles).values({name:finalFilename, relativePath:relative, altText:autoAltText, contentHash:sha,sizeBytes:buffer.length,mimeType:transformed.extension==='.webp'?'image/webp':cleanExt==='.svg'?'image/svg+xml':file.type||'application/octet-stream', storage:'local'});
       } catch (databaseError) {
         await fs.unlink(targetFilePath).catch(()=>{});
         throw databaseError;

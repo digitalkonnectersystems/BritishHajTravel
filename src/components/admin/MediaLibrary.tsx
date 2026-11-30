@@ -5,7 +5,7 @@ import { Check, CheckSquare, Eye, CloudUpload, FileImage, FileText, Film, Grid2X
 import { scanFrontendRenderedImages, type RenderedMediaMeasurement } from '@/lib/renderedMediaScanner';
 import ModalPortal from '@/components/ui/ModalPortal';
 
-export type MediaItem = { id: number; name: string; relativePath: string; url: string; mimeType: string; sizeBytes: number; storage: string; status: string; dimensions?: { width: number; height: number } | null };
+export type MediaItem = { id: number; name: string; relativePath: string; url: string; mimeType: string; sizeBytes: number; storage: string; status: string; altText?: string; dimensions?: { width: number; height: number } | null };
 
 export function formatMediaSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return 'Size unavailable';
@@ -193,7 +193,7 @@ export default function MediaLibrary({ onSelect, multiple = false, onClose, acce
       <div className={view === 'grid' ? 'grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5' : 'space-y-2'}>
         {items.map(item => <button type="button" key={item.id} onClick={() => choose(item)} className={`group overflow-hidden border text-left transition hover:shadow-md ${view === 'grid' ? 'rounded-2xl bg-white shadow-sm' : 'flex items-center gap-4 rounded-xl bg-white p-2'} ${selected.includes(item.id) ? 'border-emerald-700 ring-2 ring-emerald-300' : 'border-slate-200'}`}>
           <div className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-slate-100 ${view === 'grid' ? 'aspect-[5/4] w-full' : 'h-16 w-20 rounded-lg'}`}>
-            {item.mimeType.startsWith('image/') ? <img loading="lazy" src={item.url} alt={item.name} onLoad={event => {
+            {item.mimeType.startsWith('image/') ? <img loading="lazy" src={item.url} alt={item.altText || item.name} onLoad={event => {
               if (!item.dimensions && event.currentTarget.naturalWidth && event.currentTarget.naturalHeight) {
                 const dimensions = { width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight };
                 setItems(previous => previous.map(old => old.id === item.id && !old.dimensions ? { ...old, dimensions } : old));
@@ -249,7 +249,7 @@ export default function MediaLibrary({ onSelect, multiple = false, onClose, acce
             </div>
             <div className="flex max-h-[65vh] min-h-40 items-center justify-center overflow-hidden rounded-xl bg-slate-100">
               {preview.mimeType.startsWith('image/') ? (
-                <img src={preview.url} alt={preview.name} className="max-h-[65vh] w-full object-contain" />
+                <img src={preview.url} alt={preview.altText || preview.name} className="max-h-[65vh] w-full object-contain" />
               ) : preview.mimeType.startsWith('video/') ? (
                 <video
                   src={preview.url}
