@@ -9,6 +9,12 @@ export const PRODUCTION_SITE_ORIGIN = 'https://www.britishhajtravel.com';
 export type SiteEnvironment = 'staging' | 'production';
 
 /** Never expose the staging hostname when production settings share the same DB. */
+export function resolveRequestHost(headerStore: { get(name: string): string | null } | Headers): string {
+  const forwardedHost = headerStore.get('x-forwarded-host')?.split(',')[0]?.trim();
+  if (forwardedHost) return forwardedHost;
+  return headerStore.get('host')?.trim() || '';
+}
+
 export function isProductionSiteHost(host: string | null | undefined): boolean {
   const hostname = String(host || '').trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
   const configuredProductionHost = new URL(PRODUCTION_SITE_ORIGIN).hostname.toLowerCase();

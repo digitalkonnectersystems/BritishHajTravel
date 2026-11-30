@@ -1,21 +1,25 @@
 'use server';
 
+import { buildPackageSchema } from '@/lib/jsonLd';
+import { getCurrencyConfiguration } from '@/lib/currencyService';
 import { getSeoIntelligenceSettings } from '@/actions/pageActions';
 import { resolveCanonicalPublicOrigin } from '@/lib/urlResolver';
 import { requireAdmin } from '@/lib/requireAdmin';
 import { validateSeoText } from '@/lib/seoLimits';
 
 import { db } from '@/db';
-import { blogPosts, destinations, packages, sitePages, siteSettings, visaServices } from '@/db/schema';
+import { blogPosts, destinations, packages, packagePrices, sitePages, siteSettings, visaProcessing, visaServices } from '@/db/schema';
 import { eq, like } from 'drizzle-orm';
 import { revalidatePath, updateTag } from 'next/cache';
 import { getCurrentSession } from '@/lib/auth';
 import { logAdminActivityAction } from '@/actions/activityActions';
+import { writeBackendLog, databaseErrorCode } from '@/lib/backendLogger';
 import {
   buildEntityMetadata,
   metadataSnapshot,
   parseSeoSettings,
   validateCanonicalOverride,
+  toAbsoluteUrl,
   type SeoEntityType,
 } from '@/lib/seoMetadata';
 
@@ -88,6 +92,26 @@ async function getLegacyPageSeo(pageId: number) {
   }
 }
 
+async function packageSchemaForRow(row: any, custom: any) {
+  const [prices, currency, settings] = await Promise.all([
+    db.select().from(packagePrices).where(eq(packagePrices.packageId, row.id)),
+    getCurrencyConfiguration(), getSeoIntelligenceSettings(),
+  ]);
+  const origin = resolveCanonicalPublicOrigin(settings);
+  const url = new URL(`/package/${row.slug}`, origin).href;
+  return buildPackageSchema({ ...row, prices }, currency.code, url, custom, row.featuredImage ? toAbsoluteUrl(row.featuredImage, '', origin) : undefined);
+}
+
+export async function normalizePackageSchemaAction(rawId: number | string, payload: unknown) {
+  await requireAdminSession();
+  const id = toNumberId(rawId);
+  const [row] = await db.select().from(packages).where(eq(packages.id, id)).limit(1);
+  if (!row) throw new Error('Package not found.');
+  const custom = typeof payload === 'string' ? JSON.parse(payload) : payload;
+  if (!custom || typeof custom !== 'object') throw new Error('JSON-LD must be an object or array.');
+  return await packageSchemaForRow(row, custom);
+}
+
 export async function getEntitySeoAction(entityType: SeoEntityType, rawId: number | string) {
   await requireAdminSession();
   const id = toNumberId(rawId);
@@ -98,8 +122,13 @@ export async function getEntitySeoAction(entityType: SeoEntityType, rawId: numbe
     return mergePageSeo(rows[0], await getLegacyPageSeo(id));
   }
   if (entityType === 'package') {
-    const rows = await db.select({ seoSettings: packages.seoSettings }).from(packages).where(eq(packages.id, id)).limit(1);
-    return rows.length ? parseSeoSettings(rows[0].seoSettings) : null;
+    const [row] = await db.select().from(packages).where(eq(packages.id, id)).limit(1);
+    if (!row) return null;
+    const parsed = parseSeoSettings(row.seoSettings);
+    let custom: any;
+    try { custom = typeof parsed.jsonLdPayload === 'string' && parsed.jsonLdPayload.trim() ? JSON.parse(parsed.jsonLdPayload) : parsed.jsonLdPayload; } catch { custom = undefined; }
+    parsed.jsonLdPayload = JSON.stringify(await packageSchemaForRow(row, custom), null, 2);
+    return parsed;
   }
   if (entityType === 'blog') {
     const rows = await db.select({ seoSettings: blogPosts.seoSettings }).from(blogPosts).where(eq(blogPosts.id, id)).limit(1);
@@ -124,7 +153,7 @@ export async function saveEntitySeoAction(entityType: SeoEntityType, rawId: numb
       ...parseSeoSettings(seoData),
       updatedAt: new Date().toISOString(),
     };
-    const seoError = (entityType === 'page' ? null : validateSeoText(cleanSeo)) || validateCanonicalOverride(cleanSeo.canonicalUrl);
+    const seoError = validateSeoText(cleanSeo) || validateCanonicalOverride(cleanSeo.canonicalUrl);
     if (seoError) return { success: false, error: seoError };
 
     let entityTitle = `${entityType} #${id}`;
@@ -149,6 +178,13 @@ export async function saveEntitySeoAction(entityType: SeoEntityType, rawId: numb
       entityTitle = rows[0].title;
       publicPath = `/package/${rows[0].slug}`;
       previousSeo = parseSeoSettings(rows[0].seoSettings);
+      if (cleanSeo.jsonLdPayload) {
+        let custom: any;
+        try { custom = typeof cleanSeo.jsonLdPayload === 'string' ? JSON.parse(cleanSeo.jsonLdPayload) : cleanSeo.jsonLdPayload; }
+        catch { return { success: false, error: 'Invalid JSON-LD. Correct the JSON before saving.' }; }
+        if (!custom || typeof custom !== 'object') return { success: false, error: 'JSON-LD must be an object or array.' };
+        cleanSeo.jsonLdPayload = JSON.stringify(await packageSchemaForRow(rows[0], custom), null, 2);
+      }
       await db.update(packages).set({ seoSettings: cleanSeo, updatedAt: new Date() }).where(eq(packages.id, id));
     } else if (entityType === 'blog') {
       const rows = await db.select().from(blogPosts).where(eq(blogPosts.id, id)).limit(1);
@@ -171,6 +207,14 @@ export async function saveEntitySeoAction(entityType: SeoEntityType, rawId: numb
       publicPath = `/destinations/${rows[0].slug}`;
       previousSeo = parseSeoSettings(rows[0].seoSettings);
       await db.update(destinations).set({ seoSettings: cleanSeo, updatedAt: new Date() }).where(eq(destinations.id, id));
+    } else if (entityType === 'visa_processing') {
+      const rows = await db.select().from(visaProcessing).where(eq(visaProcessing.id, id)).limit(1);
+      if (!rows.length) return { success: false, error: 'Visa processing page not found.' };
+      entityTitle = rows[0].title;
+      const cleanSlug = String(rows[0].slug || '').replace(/^\/+/, '');
+      publicPath = cleanSlug.startsWith('visa-processing/') ? `/${cleanSlug}` : `/visa-processing/${cleanSlug}`;
+      previousSeo = parseSeoSettings(rows[0].seoSettings);
+      await db.update(visaProcessing).set({ seoSettings: cleanSeo, updatedAt: new Date() }).where(eq(visaProcessing.id, id));
     }
 
     await logAdminActivityAction({
@@ -193,6 +237,7 @@ export async function saveEntitySeoAction(entityType: SeoEntityType, rawId: numb
     return { success: true };
   } catch (err: any) {
     console.error('saveEntitySeoAction error:', err);
+    await writeBackendLog({ severity: 'error', category: 'SEO Center', source: 'seoActions.saveEntitySeoAction', message: `Failed saving ${entityType} SEO (${databaseErrorCode(err)})` });
     return { success: false, error: err.message || 'Failed to save SEO settings.' };
   }
 }
@@ -250,11 +295,13 @@ function auditSingleItem(item: Omit<SeoAuditItem, 'score' | 'issues'>): SeoAudit
 export async function getSeoAuditReportAction(): Promise<SeoAuditItem[]> {
   await requireAdminSession();
 
-  const [pageRows, packageRows, blogRows, destinationRows, legacySeoRows] = await Promise.all([
+  const [pageRows, packageRows, blogRows, destinationRows, visaServiceRows, visaProcessingRows, legacySeoRows] = await Promise.all([
     db.select().from(sitePages),
     db.select().from(packages),
     db.select().from(blogPosts),
     db.select().from(destinations),
+    db.select().from(visaServices),
+    db.select().from(visaProcessing),
     db.select({key:siteSettings.key,value:siteSettings.value}).from(siteSettings).where(like(siteSettings.key, 'page\\_seo\\_%')),
   ]);
   const legacySeoById = new Map(legacySeoRows.filter(row => /^page_seo_\d+$/.test(row.key)).map(row => [Number(row.key.replace(/^page_seo_/, '')), row.value]));
@@ -325,6 +372,43 @@ export async function getSeoAuditReportAction(): Promise<SeoAuditItem[]> {
     items.push(auditSingleItem({
       key: `destination:${row.id}`,
       entityType: 'destination',
+      entityId: row.id,
+      title: row.title,
+      slug: row.slug,
+      route,
+      status: row.status,
+      metadata,
+      seoData,
+    }));
+  }
+
+  for (const row of visaServiceRows) {
+    const seoData = parseSeoSettings(row.seoSettings);
+    const entity = { ...row, seoData };
+    const metadata = metadataSnapshot(buildEntityMetadata('visa', entity), canonicalOrigin);
+    items.push(auditSingleItem({
+      key: `visa:${row.id}`,
+      entityType: 'visa',
+      entityId: row.id,
+      title: row.title,
+      slug: row.slug,
+      route: '/saudi-visa',
+      status: row.isPublished ? 'published' : 'draft',
+      metadata,
+      seoData,
+    }));
+  }
+
+  for (const row of visaProcessingRows) {
+    const cleanSlug = String(row.slug || '').replace(/^\/+/, '');
+    const route = cleanSlug.startsWith('visa-processing/') ? `/${cleanSlug}` : `/visa-processing/${cleanSlug}`;
+    if (cmsRoutes.has(route)) continue;
+    const seoData = parseSeoSettings(row.seoSettings);
+    const entity = { ...row, seoData };
+    const metadata = metadataSnapshot(buildEntityMetadata('visa_processing', entity), canonicalOrigin);
+    items.push(auditSingleItem({
+      key: `visa_processing:${row.id}`,
+      entityType: 'visa_processing',
       entityId: row.id,
       title: row.title,
       slug: row.slug,

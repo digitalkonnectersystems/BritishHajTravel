@@ -1,3 +1,4 @@
+import { getRedirectForRequest } from '@/lib/redirectRouting';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { runtimeInfo, runtimeWarn, shouldTracePublicPath } from '@/lib/runtimeDiagnostics';
@@ -70,6 +71,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  if (adminApi && !sessionCookie) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   if ((adminPage || adminApi) && sessionCookie) {
     // Verify the signed role. The mere presence of a cookie does not grant access.
     // Only admin requests incur this lookup; the session-secret loader caches its value.
@@ -94,6 +99,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  if (!adminPage && !adminApi && ['GET', 'HEAD'].includes(request.method) && !isActionRequest && !/\.(?:png|jpe?g|webp|avif|gif|svg|ico|woff2?|css|js|mp4|pdf)$/i.test(normalizedPath)) {
+    try {
+      const rule = await getRedirectForRequest(normalizedPath);
+      if (rule) return NextResponse.redirect(new URL(rule.destinationPath, request.url), rule.httpCode);
+    } catch (error) {
+      runtimeWarn('proxy.redirect_lookup_failed', { path: normalizedPath });
+    }
+  }
   return NextResponse.next();
 }
 

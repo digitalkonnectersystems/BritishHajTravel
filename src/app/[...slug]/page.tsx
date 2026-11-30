@@ -1,6 +1,7 @@
+import PackageStructuredData from '@/components/PackageStructuredData';
 import { runtimeInfo, runtimeWarn, runtimeError, shouldTracePublicPath } from '@/lib/runtimeDiagnostics';
-import { notFound, redirect, permanentRedirect } from "next/navigation";
-import { lookupRedirect, recordNotFound } from "@/actions/redirectActions";
+import { notFound } from "next/navigation";
+import { recordNotFound } from "@/actions/redirectActions";
 import type { Metadata } from "next";
 import { getPageBySlug } from "@/actions/pageActions";
 import PageBanner from "@/components/PageBanner";
@@ -8,8 +9,13 @@ import PageSectionsRenderer from "@/components/PageSectionsRenderer";
 import AboutPageClient from '@/app/about/AboutPageClient';
 import { loadCmsSectionContext } from '@/lib/cmsSectionContext';
 import RelatedUmrahPackages from "@/components/seasonal/RelatedUmrahPackages";
-import { getPackageBySlug } from "@/actions/packageActions";
+import { getPackageBySlug, getPackagesByType } from "@/actions/packageActions";
 import PackageDetailPageClient from "@/app/package/[slug]/PackageDetailPageClient";
+import HajjPackagesPageClient from "@/app/hajj/packages/HajjPackagesPageClient";
+import UmrahPackagesPageClient from "@/app/umrah/packages/UmrahPackagesPageClient";
+import { isPackageCardVisible } from "@/lib/packageCardVisibility";
+import SafeRichText from "@/components/SafeRichText";
+import { buildAeoFaqJsonLd, buildGeoSchemaExtension, buildVideoObjectJsonLd } from "@/lib/jsonLd";
 import { getBlogBySlug } from "@/actions/blogActions";
 import BlogDetailPage from "@/components/BlogDetailPage";
 import { buildBlogMetadata, buildPackageMetadata, buildPageMetadata, parseSeoSettings } from "@/lib/seoMetadata";
@@ -24,7 +30,7 @@ export async function generateMetadata({
   const slugPath = `/${slug.join('/')}`;
   const trace = shouldTracePublicPath(slugPath);
   const startedAt = Date.now();
-  if (slugPath === '/about' || slugPath === '/cheap-flights-air-tickets') return {};
+  if (slugPath === '/about') return {};
 
   const page = await getPageBySlug(slugPath).catch((error) => {
     if (trace) runtimeError('metadata.lookup_failed', error, { path: slugPath, source: 'sitePages' });
@@ -72,7 +78,7 @@ export default async function DynamicPage({
   const slugPath = `/${slug.join("/")}`;
   const trace = shouldTracePublicPath(slugPath);
   const startedAt = Date.now();
-  if (slugPath === "/about" || slugPath === "/cheap-flights-air-tickets") notFound();
+  if (slugPath === "/about") notFound();
   const showRelatedUmrahPackages = [
     "/ramadan-umrah-packages",
     "/october-umrah-packages",
@@ -114,30 +120,15 @@ export default async function DynamicPage({
         if (trace) runtimeError('page.lookup_failed', error, { path: slugPath, source: 'packages' });
         return null;
       });
-      if (packageData) {
+      if (packageData && packageData.status !== 'draft') {
         if (trace) runtimeInfo('page.resolved', { path: slugPath, source: 'packages', status: packageData.status, elapsedMs: Date.now() - startedAt });
         return (
-          <PackageDetailPageClient
-            initialSlug={slug[0]}
-            initialPackage={packageData}
-          />
+          <>
+            <PackageStructuredData pkg={packageData} slug={slug[0]} />
+            <PackageDetailPageClient initialSlug={slug[0]} initialPackage={packageData} />
+          </>
         );
       }
-    }
-    try {
-      const rule = await lookupRedirect(slugPath);
-      if (rule) {
-        if (trace) runtimeInfo('page.cms_redirect', { path: slugPath, targetPath: rule.destinationPath, status: rule.httpCode });
-        if (rule.httpCode === 301 || rule.httpCode === 308) {
-          permanentRedirect(rule.destinationPath);
-        }
-        redirect(rule.destinationPath);
-      }
-    } catch (error: any) {
-      // NEXT_REDIRECT is a framework control-flow exception, not a database failure.
-      if (String(error?.digest || '').startsWith('NEXT_REDIRECT')) throw error;
-      if (trace) runtimeError('page.redirect_lookup_failed', error, { path: slugPath });
-      console.error('Redirect lookup failed', error);
     }
     // Do not count an unpublished/draft page as an ordinary missing URL.
     if (trace) runtimeWarn('page.not_found', { path: slugPath, reason: 'not_in_cms_blog_packages_or_redirects', elapsedMs: Date.now() - startedAt });
@@ -166,6 +157,18 @@ export default async function DynamicPage({
     return <AboutPageClient initialPageData={page} sectionContext={sectionContext} />;
   }
 
+  if (slugPath === '/hajj-packages') {
+    const packages = await getPackagesByType('hajj').catch(() => []);
+    const hajjPackages = packages.filter((p: any) => p.type === 'hajj' && p.status === 'available' && isPackageCardVisible(p));
+    return <HajjPackagesPageClient initialPageData={page} packages={hajjPackages} />;
+  }
+
+  if (slugPath === '/umrah-packages') {
+    const packages = await getPackagesByType('umrah').catch(() => []);
+    const umrahPackages = packages.filter((p: any) => p.type === 'umrah' && p.status === 'available' && isPackageCardVisible(p));
+    return <UmrahPackagesPageClient initialPageData={page} packages={umrahPackages} />;
+  }
+
   const isFlightBooking = slug.join("/") === "airline-tickets-booking";
 
   const pageSeo = parseSeoSettings(page.seoData || page.seoSettings);
@@ -186,12 +189,45 @@ export default async function DynamicPage({
     }
   }
 
+  const pageCanonicalUrl = `https://www.britishhajtravel.com${slugPath === '/' ? '' : slugPath}`;
+  const aeoFaqLd = Array.isArray(pageSeo.aeoFaqs) ? buildAeoFaqJsonLd(pageSeo.aeoFaqs) : null;
+  const geoSchemaLd = buildGeoSchemaExtension({
+    url: pageCanonicalUrl,
+    title: String(pageSeo.metaTitle || page.title || ''),
+    geoSummary: pageSeo.geoSummary,
+    geoClusters: Array.isArray(pageSeo.geoClusters) ? pageSeo.geoClusters : [],
+  });
+  const sectionVideoLds = sections
+    .filter((sec: any) => sec && sec.hidden !== true && sec.visible !== false && (sec.data?.videoUrl || sec.data?.youtubeUrl))
+    .map((sec: any) => {
+      const d = sec.data || {};
+      const vUrl = String(d.videoUrl || d.youtubeUrl || '').trim();
+      const isDirect = /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(vUrl);
+      return buildVideoObjectJsonLd({
+        name: String(d.badgeTitle || d.title || page.title || 'British Haj Travel Video').replace(/<[^>]+>/g, ' ').trim(),
+        description: String(d.description || d.badgeSubtitle || page.bannerDescription || '').replace(/<[^>]+>/g, ' ').trim(),
+        thumbnailUrl: d.videoPoster || d.image || page.bannerBgImage || undefined,
+        contentUrl: isDirect ? vUrl : undefined,
+        embedUrl: !isDirect ? vUrl : undefined,
+        pageUrl: pageCanonicalUrl,
+      });
+    });
+
   if (trace) runtimeInfo('page.resolved', { path: slugPath, source: 'sitePages', sections: sections.length, elapsedMs: Date.now() - startedAt });
   return (
     <main className={`${isFlightBooking ? "bg-blue-lt" : "bg-white"} min-h-screen`}>
       {pageJsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: pageJsonLd }} />
       )}
+      {aeoFaqLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(aeoFaqLd).replace(/</g, '\\u003c') }} />
+      )}
+      {geoSchemaLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(geoSchemaLd).replace(/</g, '\\u003c') }} />
+      )}
+      {sectionVideoLds.map((vLd, vIdx) => (
+        <script key={`video-ld-${vIdx}`} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(vLd).replace(/</g, '\\u003c') }} />
+      ))}
       <PageBanner
         title={isGalleryPage ? page.title : (page.bannerTitle || page.title)}
         description={page.bannerDescription || ""}
@@ -199,6 +235,7 @@ export default async function DynamicPage({
         position={page.bannerPosition || undefined}
         size={page.bannerSize || undefined}
         heroSettings={page.seoSettings}
+        heroAlt={pageSeo.heroAlt || undefined}
         logo={bannerLogoSection?.data}
       />
 
@@ -212,7 +249,7 @@ export default async function DynamicPage({
         </div>
       ) : page.richText ? (
         <div className="w-full max-w-4xl mx-auto px-4 py-12 prose max-w-none">
-          <div dangerouslySetInnerHTML={{ __html: page.richText }} />
+          <SafeRichText html={String(page.richText)} downgradeH1 />
         </div>
       ) : (
         <div className="w-full max-w-4xl mx-auto px-4 py-16 text-center">

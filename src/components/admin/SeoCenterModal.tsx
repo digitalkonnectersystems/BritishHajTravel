@@ -25,7 +25,7 @@ import {
 import { getSeoIntelligenceSettings } from '@/actions/pageActions';
 import { generateSeoSectionAction } from '@/actions/pageActions';
 import type { SeoGenerationContext } from '@/actions/pageActions';
-import { getEntitySeoAction, saveEntitySeoAction } from '@/actions/seoActions';
+import { getEntitySeoAction, saveEntitySeoAction, normalizePackageSchemaAction } from '@/actions/seoActions';
 import type { SeoEntityType } from '@/lib/seoMetadata';
 import { SEO_TITLE_LIMIT, SEO_DESCRIPTION_LIMIT, seoTextIndicator, validateSeoText } from '@/lib/seoLimits';
 import ModalPortal from '@/components/ui/ModalPortal';
@@ -182,17 +182,17 @@ export default function SeoCenterModal({
       setGeoSummary(existingSeo.geoSummary || `Comprehensive official overview of ${pageTitle} services, Umrah packages, hotel reservations, and visa processing presented by British Hajj Travel UK.`);
       setGeoClusters(existingSeo.geoClusters || `British Hajj Travel UK, Umrah Packages, Hajj Packages, Saudi Visa, Flights, Luxury Hotels, UK Travel Agency`);
       setAeoFaqs(existingSeo.aeoFaqs || `Q: What is the main focus of ${pageTitle} at British Hajj Travel UK?\nA: This page provides official guidance, pricing, and booking details regarding ${pageTitle}.\n\nQ: How can I book packages for ${pageTitle}?\nA: Visit our official website contact section or request a free quote online.`);
-      setSchemaType(existingSeo.schemaType || 'TravelAgency');
+      setSchemaType(existingSeo.schemaType || (pageData.entityType === 'package' ? 'Trip' : 'TravelAgency'));
 
       const initialSchema = {
         '@context': 'https://schema.org',
-        '@type': existingSeo.schemaType || 'TravelAgency',
-        name: `${pageTitle} | British Hajj Travel UK`,
-        description: pageData.metaDescription || existingSeo.metaDescription || `Official ${pageTitle} packages and travel services provided by British Hajj Travel UK.`,
+        '@type': existingSeo.schemaType || (pageData.entityType === 'package' ? 'Trip' : 'TravelAgency'),
+        name: `${pageTitle} | British Haj Travel UK`,
+        description: pageData.metaDescription || existingSeo.metaDescription || `Official ${pageTitle} packages and travel services provided by British Haj Travel UK.`,
         url: `${configuredOrigin}${cleanSlug}`,
         publisher: {
           '@type': 'Organization',
-          name: 'British Hajj Travel UK',
+          name: 'British Haj Travel UK',
         },
       };
 
@@ -201,7 +201,7 @@ export default function SeoCenterModal({
           ? existingSeo.jsonLdPayload
           : JSON.stringify(initialSchema, null, 2)
       );
-      setCanonicalUrl(`${configuredOrigin}${cleanSlug}`);
+      setCanonicalUrl(existingSeo.canonicalUrl || `${configuredOrigin}${cleanSlug}`);
       setNoIndex(Boolean(existingSeo.noIndex));
       setNoFollow(Boolean(existingSeo.noFollow));
       setOgImageUrl(existingSeo.ogImageUrl || pageData.bannerBgImage || '');
@@ -348,8 +348,9 @@ export default function SeoCenterModal({
       const res = await generateSeoSectionAction('schema', ctx);
       if (res.success && res.data) {
         try {
-          const payloadStr = typeof res.data === 'string' ? res.data : JSON.stringify(res.data, null, 2);
-          JSON.parse(payloadStr); // Strict JSON validation check
+          const rawObj = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+          const sanitizedObj = pageData.entityType === 'package' ? await normalizePackageSchemaAction(pageData.id, rawObj) : rawObj;
+          const payloadStr = JSON.stringify(sanitizedObj, null, 2);
           setJsonLdPayload(payloadStr);
         } catch (jsonErr) {
           console.warn('Schema JSON parse validation failed, using fallback:', jsonErr);
@@ -402,7 +403,9 @@ export default function SeoCenterModal({
   try {
     const cleanJsonLd = jsonLdPayload.trim().replace(/^<script\b[^>]*>/i, '').replace(/<\/script>\s*$/i, '').trim();
     const parsedSchema = JSON.parse(cleanJsonLd);
-    if (parsedSchema && (parsedSchema['@graph'] || parsedSchema['@context']) && (parsedSchema['@type'] || parsedSchema['@graph'])) {
+    if (Array.isArray(parsedSchema)) {
+      isSchemaOk = parsedSchema.length > 0 && parsedSchema.every(node => node && typeof node === 'object' && (node['@type'] || node['@graph']));
+    } else if (parsedSchema && (parsedSchema['@graph'] || parsedSchema['@context']) && (parsedSchema['@type'] || parsedSchema['@graph'])) {
       const type = parsedSchema['@type'];
       if (Array.isArray(parsedSchema['@graph']) && parsedSchema['@graph'].length > 0) {
         isSchemaOk = true;
@@ -428,6 +431,48 @@ export default function SeoCenterModal({
   if (isHeroAltOk) overallScore += 10;
   if (isOgAltOk) overallScore += 10;
   if (isSchemaOk) overallScore += 10;
+
+  const traditionalPct = Math.round(((isTitleOk ? 50 : metaTitle.trim() ? 25 : 0) + (isDescOk ? 50 : metaDescription.trim() ? 25 : 0)));
+  const hasGeoSummary = geoSummary.trim().length >= 30;
+  const hasGeoClusters = geoClusters.length > 0;
+  const hasAeoFaqs = aeoFaqs.length > 0;
+  const aeoGeoPct = Math.round((hasGeoSummary ? 40 : geoSummary.trim() ? 20 : 0) + (hasGeoClusters ? 30 : 0) + (hasAeoFaqs ? 30 : 0));
+  const schemaPct = isSchemaOk ? 100 : (jsonLdPayload.trim() ? 40 : 0);
+
+  const seoChecklistChecks: Array<{ ok: boolean; warn?: boolean; label: string; badge: string }> = [
+    {
+      ok: isTitleOk,
+      warn: Boolean(metaTitle.trim()) && !isTitleOk,
+      label: isTitleOk ? 'Meta Title is optimally formatted' : metaTitle.trim() ? `Meta Title length (${metaTitle.length}/60) needs tuning` : 'Meta Title is missing',
+      badge: 'Traditional SEO',
+    },
+    {
+      ok: isDescOk,
+      warn: Boolean(metaDescription.trim()) && !isDescOk,
+      label: isDescOk ? 'Meta Description is optimally formatted' : metaDescription.trim() ? `Meta Description length (${metaDescription.length}/160) needs tuning` : 'Meta Description is missing',
+      badge: 'Traditional SEO',
+    },
+    {
+      ok: isSchemaOk,
+      label: isSchemaOk ? 'JSON-LD Schema is valid JSON' : 'JSON-LD Schema is missing or invalid',
+      badge: 'Schema Valid',
+    },
+    {
+      ok: isHeroAltOk,
+      warn: true,
+      label: isHeroAltOk ? 'Featured Hero Image Alt Text configured' : 'Featured Hero Image Alt Text is recommended',
+      badge: 'Media / A11y',
+    },
+    {
+      ok: hasGeoSummary && hasAeoFaqs,
+      warn: !hasGeoSummary || !hasAeoFaqs,
+      label: hasGeoSummary && hasAeoFaqs ? 'GEO Summary & AEO FAQs configured' : 'Add GEO Summary & AEO FAQs for AI search visibility',
+      badge: 'AEO / GEO',
+    },
+  ];
+  const criticalFixesCount = seoChecklistChecks.filter((c) => !c.ok && !c.warn).length;
+  const warningsCount = seoChecklistChecks.filter((c) => !c.ok && Boolean(c.warn)).length;
+  const passedChecksCount = seoChecklistChecks.filter((c) => c.ok).length;
 
   if (!isOpen || !pageData) return null;
 
@@ -461,6 +506,11 @@ export default function SeoCenterModal({
         throw new Error(result.error || 'Failed to save SEO configuration.');
       }
 
+      if (pageData.entityType === 'package') {
+        const saved = await getEntitySeoAction('package', pageData.id).catch(() => null);
+        const savedJsonLd = saved && 'jsonLdPayload' in saved ? saved.jsonLdPayload : null;
+        if (typeof savedJsonLd === 'string' && savedJsonLd) setJsonLdPayload(savedJsonLd);
+      }
       setSaveToast('SEO configuration saved successfully!');
       if (onSaveSuccess) onSaveSuccess();
       setTimeout(() => setSaveToast(''), 3000);
@@ -485,7 +535,7 @@ export default function SeoCenterModal({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-black text-black m-0 tracking-tight">SEO Center</h2>
+                <h2 className="text-sm font-black text-white m-0 tracking-tight">SEO Center</h2>
                 <span className="text-gray-500 text-xs font-medium">— Editing:</span>
                 <span className="text-xs font-bold text-amber-300 bg-amber-950/80 border border-emerald-700/60 px-2.5 py-0.5 rounded-full">
                   {pageData.title}
@@ -759,9 +809,10 @@ export default function SeoCenterModal({
                   </button>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-primary bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full hover:bg-emerald-100 transition-colors"
+                    onClick={() => scrollToSection('technical', 'seo-sec-technical')}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-primary bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full hover:bg-emerald-100 transition-colors cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" /> Add Image / Card
+                    <Plus className="w-3 h-3" /> Social Card Image
                   </button>
                 </div>
               </div>
@@ -951,6 +1002,7 @@ export default function SeoCenterModal({
                     <option value="WebPage">WebPage</option>
                     <option value="TravelAgency">TravelAgency</option>
                     <option value="Product">Product / Package</option>
+                    <option value="Trip">Trip / Travel Package</option>
                     <option value="Article">Article</option>
                     <option value="Organization">Organization</option>
                   </select>
@@ -958,12 +1010,12 @@ export default function SeoCenterModal({
 
                 <div>
                   <label className="block text-xs font-extrabold text-slate-700 mb-1">JSON-LD</label>
-                  <div className="relative bg-white rounded-2xl p-4 overflow-hidden border border-slate-800">
+                  <div className="relative bg-slate-900 rounded-2xl p-4 overflow-hidden border border-slate-700">
                     <textarea
                       rows={8}
                       value={jsonLdPayload}
                       onChange={(e) => setJsonLdPayload(e.target.value)}
-                      className="w-full bg-transparent text-emerald-400 font-mono text-xs focus:outline-none resize-y"
+                      className="w-full bg-transparent text-emerald-300 font-mono text-xs focus:outline-none resize-y"
                     />
                   </div>
                 </div>
@@ -1003,11 +1055,11 @@ export default function SeoCenterModal({
                   <input
                     type="text"
                     value={canonicalUrl}
-                    readOnly
-                    title="Generated from the active SEO environment and page slug; change in Admin Settings."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs text-slate-800"
+                    onChange={(e) => setCanonicalUrl(e.target.value)}
+                    placeholder={`${seoOrigin}${pageData?.slug === '/' ? '' : pageData?.slug || ''}`}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
                   />
-                  <p className="text-[11px] text-gray-500 mt-1">Managed by Admin Settings → SEO Intelligence → Website SEO Environment.</p>
+                  <p className="text-[11px] text-gray-500 mt-1">Leave auto-filled or enter a custom canonical URL (HTTPS or /path).</p>
                 </div>
 
                 <div>
@@ -1083,12 +1135,12 @@ export default function SeoCenterModal({
                   <div>
                     <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                       <span>Traditional SEO</span>
-                      <span className="text-amber-600">{isTitleOk && isDescOk ? '100%' : '65%'}</span>
+                      <span className={traditionalPct >= 80 ? 'text-primary' : 'text-amber-600'}>{traditionalPct}%</span>
                     </div>
                     <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
                       <div
                         className="bg-amber-500 h-full rounded-full transition-all duration-500"
-                        style={{ width: isTitleOk && isDescOk ? '100%' : '65%' }}
+                        style={{ width: `${traditionalPct}%` }}
                       />
                     </div>
                   </div>
@@ -1096,22 +1148,22 @@ export default function SeoCenterModal({
                   <div>
                     <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                       <span>Generative &amp; Answer SEO (AEO / GEO)</span>
-                      <span className="text-primary">100%</span>
+                      <span className="text-primary">{aeoGeoPct}%</span>
                     </div>
                     <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                      <div className="bg-emerald-500 h-full rounded-full w-full" />
+                      <div className="bg-emerald-500 h-full rounded-full transition-all duration-500" style={{ width: `${aeoGeoPct}%` }} />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                       <span>Structured JSON-LD Schema</span>
-                      <span className="text-primary">{isSchemaOk ? '100%' : '50%'}</span>
+                      <span className="text-primary">{schemaPct}%</span>
                     </div>
                     <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
                       <div
                         className="bg-emerald-500 h-full rounded-full transition-all duration-500"
-                        style={{ width: isSchemaOk ? '100%' : '50%' }}
+                        style={{ width: `${schemaPct}%` }}
                       />
                     </div>
                   </div>
@@ -1145,12 +1197,12 @@ export default function SeoCenterModal({
                 </div>
 
                 {/* Google Search Result Card */}
-                <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1">
+                <div className={`p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-1 ${previewDevice === 'mobile' ? 'max-w-sm' : ''}`}>
                   <div className="text-[11px] text-emerald-700 truncate font-mono">
                     {canonicalUrl || seoOrigin}
                   </div>
                   <div className="text-base font-bold text-blue-800 hover:underline cursor-pointer truncate">
-                    {metaTitle || 'British Hajj Travel UK'}
+                    {metaTitle || 'British Haj Travel UK'}
                   </div>
                   <div className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                     {metaDescription || 'Official travel packages and services.'}
@@ -1161,46 +1213,40 @@ export default function SeoCenterModal({
               {/* ── Audit Checklist & Action Items ── */}
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-extrabold text-red bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full">
-                      🔴 0 Critical Fixes
+                      {criticalFixesCount} Critical Fixes
                     </span>
                     <span className="text-xs font-extrabold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                      🟡 0 Warnings
+                      {warningsCount} Warnings
                     </span>
                     <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                      🟢 3 Passed
+                      {passedChecksCount} Passed
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-2 pt-2">
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100 text-xs">
-                    <span className="flex items-center gap-2 font-bold text-slate-800">
-                      <CheckCircle2 className="w-4 h-4 text-primary" /> Meta Title is optimally formatted
-                    </span>
-                    <span className="text-[10px] font-bold text-gray-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-                      Traditional SEO
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100 text-xs">
-                    <span className="flex items-center gap-2 font-bold text-slate-800">
-                      <CheckCircle2 className="w-4 h-4 text-primary" /> Meta Description is optimally formatted
-                    </span>
-                    <span className="text-[10px] font-bold text-gray-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-                      Traditional SEO
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100 text-xs">
-                    <span className="flex items-center gap-2 font-bold text-slate-800">
-                      <CheckCircle2 className="w-4 h-4 text-primary" /> JSON-LD Schema is valid JSON
-                    </span>
-                    <span className="text-[10px] font-bold text-gray-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-                      Schema Valid
-                    </span>
-                  </div>
+                  {seoChecklistChecks.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${
+                        item.ok
+                          ? 'bg-emerald-50/60 border-emerald-100'
+                          : item.warn
+                            ? 'bg-amber-50/60 border-amber-200'
+                            : 'bg-red-50/60 border-red-200'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 font-bold text-slate-800">
+                        <CheckCircle2 className={`w-4 h-4 ${item.ok ? 'text-primary' : item.warn ? 'text-amber-500' : 'text-red-500'}`} />
+                        {item.label}
+                      </span>
+                      <span className="text-[10px] font-bold text-gray-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                        {item.badge}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </section>

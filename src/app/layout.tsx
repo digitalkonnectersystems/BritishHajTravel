@@ -1,3 +1,5 @@
+import { MediaAltProvider } from '@/components/MediaImage';
+import { getPublicMediaAlt } from '@/lib/mediaAltServer';
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Marcellus, Plus_Jakarta_Sans, Poppins } from "next/font/google";
@@ -17,8 +19,9 @@ import {
   getGalleryNavItems,
   getFooterData,
   getSeoIntelligenceSettings,
+  getGlobalCss,
 } from "@/actions/pageActions";
-import { resolveCanonicalPublicOrigin, getSiteEnvironment, isProductionSiteHost } from '@/lib/urlResolver';
+import { resolveCanonicalPublicOrigin, getSiteEnvironment, isProductionSiteHost, resolveRequestHost } from '@/lib/urlResolver';
 import { getHiddenSitePagePaths } from "@/lib/sitePageVisibility";
 import { db } from "@/db";
 import { visaProcessing } from "@/db/schema";
@@ -68,7 +71,7 @@ export async function generateMetadata(): Promise<Metadata> {
   ]);
   // SEO settings may be shared by the live and staging deployments. The actual
   // request host must be production before metadata can become indexable.
-  const requestHost = (await headers()).get('host');
+  const requestHost = resolveRequestHost(await headers());
   const isIndexingEnabled = isProductionSiteHost(requestHost) && getSiteEnvironment(seoSettings) === 'production' && (seoSettings?.siteIndexingEnabled ?? true);
   runtimeInfo('metadata.root', {
     requestHost, siteEnvironment: seoSettings?.siteEnvironment,
@@ -98,7 +101,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [identity, loginAuth, navItems, galleryNavItems, footerData, seoSettings, currencySettings] = await Promise.all([
+  const [identity, loginAuth, navItems, galleryNavItems, footerData, seoSettings, currencySettings, globalCss, mediaAlt] = await Promise.all([
     getSiteIdentity(),
     getLoginAuthSettings(),
     getNavItems(),
@@ -106,6 +109,8 @@ export default async function RootLayout({
     getFooterData(),
     getSeoIntelligenceSettings(),
     getCurrencyConfiguration(),
+    getGlobalCss(),
+    getPublicMediaAlt(),
   ]);
   const [unpublishedSitePaths, visaRecords] = await Promise.all([
     getHiddenSitePagePaths(),
@@ -140,7 +145,11 @@ export default async function RootLayout({
   const initialMaintenancePaths = Array.isArray(loginAuth?.maintenancePaths) ? loginAuth.maintenancePaths : [];
 
   const gaId = (seoSettings?.googleAnalyticsId || "").trim();
-  const isGaActive = (seoSettings?.googleAnalyticsEnabled ?? true) && gaId.length > 0;
+  const isValidGaId = /^(G|GT|AW|DC)-[A-Z0-9-]+$/i.test(gaId);
+  const isGaActive = (seoSettings?.googleAnalyticsEnabled ?? true) && isValidGaId;
+  const safeGlobalCss = typeof globalCss === "string"
+    ? globalCss.replace(/<\s*\/?\s*style\b[^>]*>/gi, "")
+    : "";
 
   return (
     <html
@@ -151,11 +160,14 @@ export default async function RootLayout({
       <head>
         <FontAwesomeStylesheet />
         <link rel="alternate" type="application/rss+xml" title="British Haj Travel RSS Feed" href="/feed/" />
+        {safeGlobalCss.trim() ? (
+          <style id="bht-global-css" dangerouslySetInnerHTML={{ __html: safeGlobalCss }} />
+        ) : null}
         {/* Google Analytics 4 (GA4) Tracking Script */}
         {isGaActive && (
           <>
             <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
               strategy="afterInteractive"
             />
             <Script id="google-analytics" strategy="afterInteractive">
@@ -165,7 +177,7 @@ export default async function RootLayout({
                 gtag('js', new Date());
                 // Same-origin Media Library previews must not inflate GA4 pageviews.
                 if (!new URLSearchParams(window.location.search).has('__bht_media_scan')) {
-                  gtag('config', '${gaId}', {
+                  gtag('config', ${JSON.stringify(gaId)}, {
                     page_path: window.location.pathname,
                   });
                 }
@@ -176,6 +188,7 @@ export default async function RootLayout({
       </head>
 
       <body suppressHydrationWarning>
+        <MediaAltProvider metadata={mediaAlt}>
         <CurrencyProvider initial={currencySettings}>
           <FrontendMaintenanceWrapper initialMaintenanceMode={initialMaintenanceMode} initialMaintenanceScope={initialMaintenanceScope} initialMaintenancePaths={initialMaintenancePaths}>
             <Header initialNavItems={liveNavItems} initialIdentity={identity} />
@@ -187,6 +200,7 @@ export default async function RootLayout({
             <DisclaimerPopupModal />
           </FrontendMaintenanceWrapper>
         </CurrencyProvider>
+        </MediaAltProvider>
       </body>
     </html>
   );

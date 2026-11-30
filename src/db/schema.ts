@@ -528,23 +528,34 @@ export const customizedEnquiryFeatures = mysqlTable('customized_enquiry_features
 export const redirectRules = mysqlTable('redirect_rules', {
   id: int('id').autoincrement().primaryKey(),
   sourcePath: varchar('source_path', { length: 500 }).notNull().unique(),
-  destinationPath: varchar('destination_path', { length: 500 }).notNull(),
+  destinationPath: varchar('destination_path', { length: 1000 }).notNull(),
   httpCode: int('http_code').notNull().default(308),
+  notes: varchar('notes', { length: 500 }),
   status: mysqlEnum('status', ['active','disabled']).notNull().default('active'),
+  hits: int('hits').notNull().default(0),
+  lastHitAt: timestamp('last_hit_at'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
   deletedAt: timestamp('deleted_at'),
-});
+}, table => ({
+  statusDeletedIdx: index('redirect_rules_status_deleted_idx').on(table.status, table.deletedAt),
+}));
 export const notFoundHits = mysqlTable('not_found_hits', {
   id: int('id').autoincrement().primaryKey(),
   requestPath: varchar('request_path', { length: 500 }).notNull().unique(),
   hits: int('hits').notNull().default(1),
+  referer: varchar('referer', { length: 1000 }),
+  userAgent: varchar('user_agent', { length: 500 }),
+  trafficType: varchar('traffic_type', { length: 64 }).notNull().default('unknown'),
   lastSeen: timestamp('last_seen').defaultNow(),
   status: varchar('status', {length: 30}).notNull().default('unresolved'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
   deletedAt: timestamp('deleted_at'),
-});
+}, table => ({
+  statusLastSeenIdx: index('not_found_hits_status_last_seen_idx').on(table.status, table.lastSeen),
+  trafficTypeIdx: index('not_found_hits_traffic_type_idx').on(table.trafficType),
+}));
 export const backendLogs = mysqlTable('backend_logs', {
   id: int('id').autoincrement().primaryKey(),
   severity: mysqlEnum('severity', ['info', 'warning', 'error']).notNull(),
@@ -560,6 +571,9 @@ export const backendLogs = mysqlTable('backend_logs', {
 export const mediaFiles = mysqlTable('media_files', {
   id: int('id').autoincrement().primaryKey(),
   name: varchar('name', {length:255}).notNull(),
+  title: varchar('title', {length:255}),
+  altText: varchar('alt_text', {length:500}),
+  description: text('description'),
   relativePath: varchar('relative_path', {length:700}).notNull().unique(),
   contentHash: varchar('content_hash', {length:64}),
   mimeType: varchar('mime_type', {length:120}).notNull(),

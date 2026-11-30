@@ -1,4 +1,5 @@
 "use client";
+import { MediaImg } from '@/components/MediaImage';
 import { useCurrency } from "@/components/CurrencyProvider";
 import { filterSectionPackages } from "@/lib/sectionPackageSelection";
 
@@ -174,12 +175,12 @@ export default function UpcomingUmrahPackages({
               const price = (quadPrice?.priceStatus === "tbc" || String(pkg.startingPrice || "").toLowerCase() === "tbc")
                 ? "Coming Soon"
                 : pkg.startingPrice
-                  ? Number(pkg.startingPrice).toLocaleString("en-CA", {
+                  ? Number(pkg.startingPrice).toLocaleString("en-GB", {
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 0,
                   })
                   : "";
-              const buttonUrl = `/${pkg.slug}`;
+              const buttonUrl = `/package/${pkg.slug}`;
               const buttonText = cd.btnLabel || "BOOK NOW";
 
               // Parse inclusions: stored as JSON string or array
@@ -209,7 +210,7 @@ export default function UpcomingUmrahPackages({
                 >
                   <div className="relative h-48 w-full">
                     {heroImage && (
-                      <img
+                      <MediaImg
                         src={heroImage}
                         alt={pkg.title}
                         className="w-full h-full object-cover"
@@ -292,7 +293,7 @@ export default function UpcomingUmrahPackages({
 
                     <div className="flex gap-2">
                       <a
-                        href={`/${pkg.slug}`}
+                        href={`/package/${pkg.slug}`}
                         className={`flex-1 py-3 text-center text-xs font-black rounded-md uppercase tracking-widest transition-colors block border-2 ${isGold
                           ? "border-white text-white hover:bg-white hover:border-primary hover:text-primary"
                           : "border-primary text-primary hover:bg-primary hover:text-white"
