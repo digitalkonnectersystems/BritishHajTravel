@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useContext, useEffect, useState, type MouseEvent } from 'react';
+import { MediaAltContext } from '@/components/MediaImage';
+import { resolveMediaAlt } from '@/lib/mediaAlt';
 import { RICH_TEXT_PROSE_CLASS } from '@/lib/richTextProseClass';
 
 // Editor content is HTML. Treat tags as markup rather than printing them as
@@ -54,7 +56,7 @@ function normalizeRichTextUrl(url: string): string {
     : clean;
 }
 
-function scrubHtml(html: string, stripInlineTypography = false): string {
+function scrubHtml(html: string, stripInlineTypography = false, metadata: Record<string, string> = {}): string {
   const doc = new DOMParser().parseFromString(normalizeEditorHtml(html), 'text/html');
   const visit = (root: Element) => {
     for (const child of Array.from(root.children)) {
@@ -89,6 +91,7 @@ function scrubHtml(html: string, stripInlineTypography = false): string {
         if (tag === 'a' && key === 'href') child.setAttribute('href', normalizeRichTextUrl(value));
       }
       if (tag === 'a') { child.setAttribute('rel', 'noopener noreferrer'); }
+      if (tag === 'img' && !child.hasAttribute('alt')) child.setAttribute('alt', resolveMediaAlt(child.getAttribute('src') || '', undefined, metadata));
     }
   };
   visit(doc.body);
@@ -109,12 +112,52 @@ function handleRichTextClick(event: MouseEvent<HTMLDivElement>) {
   window.open(url.toString(), '_blank', 'noopener,noreferrer');
 }
 
-export default function SafeRichText({ html, className = '', unstyled = false, stripInlineTypography = false }: { html: string; className?: string; unstyled?: boolean; stripInlineTypography?: boolean }) {
-  const [sanitized, setSanitized] = useState('');
-  useEffect(() => { setSanitized(scrubHtml(html || '', stripInlineTypography)); }, [html, stripInlineTypography]);
+function decodeMinimalEntities(raw: string): string {
+  const value = (raw || '').trim();
+  if (!value) return '';
+  if (/^&lt;(?:p|div|h[1-6]|ul|ol|blockquote|strong|span)\b/i.test(value) && /&lt;\/[a-z][\w-]*&gt;\s*$/i.test(value)) {
+    return value
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+  }
+  return value;
+}
+
+function ssrScrubHtml(raw: string, downgradeH1 = true, metadata: Record<string, string> = {}): string {
+  let html = decodeMinimalEntities(raw);
+  if (!html) return '';
+  html = html
+    .replace(/<\s*(script|style|iframe|object|embed|form|input|button|svg|math|template)\b[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|style|iframe|object|embed|form|input|button|svg|math|template)\b[^>]*\/?>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*(['"])\s*(?:javascript|vbscript|data:text\/html)[^'"]*\2/gi, '$1=$2#$2')
+    .replace(/(href|src)\s*=\s*(['"])\/uploads\//gi, '$1=$2/images_BHT/uploads/');
+  if (downgradeH1) {
+    html = html.replace(/<\s*h1(\b[^>]*)>/gi, '<h2$1>').replace(/<\/\s*h1\s*>/gi, '</h2>');
+  }
+  // Preserve explicit empty alt attributes in editorial HTML; fill only missing alt.
+  html = html.replace(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi, tag => {
+    if (/\salt\s*=/i.test(tag)) return tag;
+    const src = tag.match(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const alt = resolveMediaAlt(src?.[1] || src?.[2] || src?.[3] || '', undefined, metadata)
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return tag.replace(/\s*\/?\s*>$/, ending => ` alt="${alt}"${ending}`);
+  });
+  return html;
+}
+
+export default function SafeRichText({ html, className = '', unstyled = false, stripInlineTypography = false, downgradeH1 = true }: { html: string; className?: string; unstyled?: boolean; stripInlineTypography?: boolean; downgradeH1?: boolean }) {
+  const metadata = useContext(MediaAltContext);
+  const [sanitized, setSanitized] = useState(() => ssrScrubHtml(html || '', downgradeH1, metadata));
+  useEffect(() => {
+    const scrubbed = scrubHtml(html || '', stripInlineTypography, metadata);
+    setSanitized(downgradeH1 ? scrubbed.replace(/<\s*h1(\b[^>]*)>/gi, '<h2$1>').replace(/<\/\s*h1\s*>/gi, '</h2>') : scrubbed);
+  }, [html, stripInlineTypography, downgradeH1, metadata]);
   // Components with a dedicated typographic system may opt out of the shared prose utility classes.
   const proseClass = unstyled ? className : `${RICH_TEXT_PROSE_CLASS} ${className}`;
-  // Render as plain text until the browser sanitizer has processed the HTML.
-  if (!sanitized) return <div className={proseClass} onClick={handleRichTextClick}>{html && !/<\/?[a-z]/i.test(html) ? html : null}</div>;
+  if (!sanitized) return <div className={proseClass} onClick={handleRichTextClick} />;
   return <div className={proseClass} onClick={handleRichTextClick} dangerouslySetInnerHTML={{ __html: sanitized }} />;
 }

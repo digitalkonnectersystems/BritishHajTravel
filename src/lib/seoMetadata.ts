@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { resolveCanonicalPublicOrigin, STAGING_SITE_ORIGIN } from '@/lib/urlResolver';
 import { getBlogFeaturedImage } from '@/lib/blogImages';
 
-export type SeoEntityType = 'page' | 'package' | 'blog' | 'visa' | 'destination';
+export type SeoEntityType = 'page' | 'package' | 'blog' | 'visa' | 'destination' | 'visa_processing';
 
 const DEFAULT_ORIGIN = STAGING_SITE_ORIGIN;
 const BRAND = 'British Hajj Travel UK';
@@ -353,5 +353,9 @@ export function buildEntityMetadata(entityType: SeoEntityType, entity: any): Met
   if (entityType === 'blog') return buildBlogMetadata(entity, entity?.slug);
   if (entityType === 'visa') return buildVisaMetadata(entity);
   if (entityType === 'destination') return buildDestinationMetadata(entity, entity?.slug);
+  if (entityType === 'visa_processing') {
+    const cleanSlug = String(entity?.slug || '').replace(/^\/+/, '');
+    return buildPageMetadata(entity, cleanSlug.startsWith('visa-processing/') ? `/${cleanSlug}` : `/visa-processing/${cleanSlug}`);
+  }
   return buildPageMetadata(entity, entity?.slug);
 }

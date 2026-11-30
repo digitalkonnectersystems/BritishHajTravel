@@ -13,6 +13,7 @@ interface PageBannerProps {
   eyebrow?: string | null;
   features?: Array<{ icon?: string; first?: string; second?: string }>;
   heroSettings?: unknown;
+  heroAlt?: string | null;
   fallbackBgImage?: string;
   localOnly?: boolean;
   logo?: BannerLogoData | null;
@@ -44,6 +45,7 @@ export default function PageBanner({
   variant = 'default',
   features,
   heroSettings,
+  heroAlt,
   fallbackBgImage,
   localOnly = false,
   logo,
@@ -87,13 +89,16 @@ export default function PageBanner({
       className={`relative text-white overflow-hidden bg-no-repeat ${isInnerBanner
         ? 'min-h-[155px] sm:min-h-[200px] min-[1025px]:h-[200px] xl:h-[250px] flex items-center py-5 sm:py-4 xl:py-4'
         : 'text-center py-20 !px-5 h-[420px] max-h-[420px] flex flex-col items-center justify-center'}`}
+      aria-label={heroAlt || undefined}
     >
       <div className={`relative z-10 mx-auto w-full ${isInnerBanner ? 'max-w-[1400px] px-5' : ''}`}>
         <div className={`saudi-visa-banner-copy ${hasBannerLogo ? 'max-w-4xl md:pr-6' : ''}`}>
-          <h1
-            className={isInnerBanner ? 'page-header-title' : 'page-header-title'}
-            dangerouslySetInnerHTML={{ __html: title }}
-          />
+          {title?.trim() ? (
+            <h1
+              className={isInnerBanner ? 'page-header-title' : 'page-header-title'}
+              dangerouslySetInnerHTML={{ __html: title }}
+            />
+          ) : null}
           {description && (
             <p
               className={isInnerBanner ? 'page-header-leadtxt' : 'page-header-leadtxt'}
