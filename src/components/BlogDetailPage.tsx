@@ -87,14 +87,13 @@ export default async function BlogDetailPage({ blog, slug }: { blog: any; slug: 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeBlogStructuredData(jsonLd) }} />
 
       {/* ── Hero Banner ── */}
-      <div className="relative w-full h-[360px] overflow-hidden">
-        <img
-          src={getBlogFeaturedImage(blog.featuredImage)}
-          alt={blog.title}
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#c8c9f0eb] to-[#020e43]" />
-        <div className="absolute inset-0 flex flex-col justify-center px-6 xl:px-0 pb-10 max-w-[1280px] mx-auto left-0 right-0">
+      <section
+        className="relative w-full min-h-[155px] sm:min-h-[200px] min-[1025px]:h-[200px] xl:h-[250px] flex items-center overflow-hidden bg-[#021c43] py-5 sm:py-4 xl:py-4"
+        style={{
+          backgroundImage: 'linear-gradient(90deg, rgba(3, 19, 65, 0.98) 40%, rgba(2, 14, 67, 0.2) 100%)',
+        }}
+      >
+        <div className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-col items-start px-5">
           <span className={`self-start text-[11px] font-extrabold px-3 py-1 rounded-full border mb-4 ${catClass}`}>
             {blog.category || 'Article'}
           </span>
@@ -115,9 +114,9 @@ export default async function BlogDetailPage({ blog, slug }: { blog: any; slug: 
               </>
             )}
           </div> */}
-          <span className="self-start date-display !text-white p-2 border border-red rounded-full bg-red">{displayDate}</span>
+          {displayDate && <span className="self-start date-display !text-white p-2 border border-red rounded-full bg-red">{displayDate}</span>}
         </div>
-      </div>
+      </section>
 
       {/* ── Content Layout ── */}
       <section className="bg-blue-lt section-outer">
@@ -156,10 +155,17 @@ export default async function BlogDetailPage({ blog, slug }: { blog: any; slug: 
               )}
 
               {/* Article body */}
-              <div
-                className={`${RICH_TEXT_PROSE_CLASS} bg-white rounded-3xl shadow-sm p-8 md:p-10 overflow-hidden [&_table]:w-full [&_table]:border-collapse [&_table]:my-6 [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-2 [&_td]:text-sm [&_th]:border [&_th]:border-slate-200 [&_th]:px-3 [&_th]:py-2 [&_th]:text-sm [&_th]:bg-slate-50 [&_th]:font-bold`}
-                dangerouslySetInnerHTML={{ __html: blog.content || '<p>Content coming soon.</p>' }}
-              />
+              <div className="bg-white rounded-3xl shadow-sm p-8 md:p-10 overflow-hidden">
+                <img
+                  src={getBlogFeaturedImage(blog.featuredImage)}
+                  alt={blog.title}
+                  className="mx-auto mb-8 max-h-[600px] w-full rounded-2xl object-contain"
+                />
+                <div
+                  className={`${RICH_TEXT_PROSE_CLASS} [&_table]:w-full [&_table]:border-collapse [&_table]:my-6 [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-2 [&_td]:text-sm [&_th]:border [&_th]:border-slate-200 [&_th]:px-3 [&_th]:py-2 [&_th]:text-sm [&_th]:bg-slate-50 [&_th]:font-bold`}
+                  dangerouslySetInnerHTML={{ __html: blog.content || '<p>Content coming soon.</p>' }}
+                />
+              </div>
 
               {/* Render FAQs only when at least one complete Q&A exists. */}
               {visibleFaqs.length > 0 && (
@@ -388,7 +394,7 @@ function RelatedCard({ post }: { post: any }) {
         <img
           src={getBlogFeaturedImage(post.featuredImage)}
           alt={post.title}
-          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+          className="w-full h-full object-cover"
         />
       </div>
       {/* Text */}

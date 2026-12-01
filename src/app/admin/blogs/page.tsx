@@ -9,7 +9,7 @@ import { uploadFile } from '@/lib/uploadClient';
 import ConfirmModal, { ConfirmModalConfig } from '@/components/ui/ConfirmModal';
 import GlassNotificationModal from '@/components/ui/GlassNotificationModal';
 import SeoCenterModal from '@/components/admin/SeoCenterModal';
-import { Trash2, Pencil, Sliders, Upload, Plus, X, GripVertical, Star, Copy, Eye, EyeOff } from 'lucide-react';
+import { Trash2, Pencil, Sliders, Upload, Plus, X, GripVertical, Star, Copy, Eye, EyeOff, Expand } from 'lucide-react';
 import CategoryDropdown from '@/components/admin/CategoryDropdown';
 import { getBlogFeaturedImage } from '@/lib/blogImages';
 
@@ -23,6 +23,8 @@ export default function AdminBlogsPage() {
   const [seoModalOpen, setSeoModalOpen] = useState(false);
   const [selectedSeoBlog, setSelectedSeoBlog] = useState<any>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [resizingImages, setResizingImages] = useState(false);
+  const [resizeProgress, setResizeProgress] = useState('');
   const [notification, setNotification] = useState<{ isOpen: boolean; type: 'success' | 'error' | 'warning' | 'info'; title: string; message: string }>({ isOpen: false, type: 'success', title: '', message: '' });
 
   const notify = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') =>
@@ -95,6 +97,70 @@ export default function AdminBlogsPage() {
     notify('Blog Duplicated', `Created draft copy "${res.blog.title}".`);
   };
 
+  const runBlogImageResize = async () => {
+    setResizingImages(true);
+    setResizeProgress('Preparing blog images...');
+    let cursor = 0;
+    let total = 0;
+    let resized = 0;
+    let skipped = 0;
+    let failed = 0;
+    let firstFailure = '';
+
+    try {
+      do {
+        const response = await fetch('/api/admin/blogs/resize-images', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cursor }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || 'Failed to resize blog images.');
+        }
+
+        const previousCursor = cursor;
+        total = Number(result.total) || 0;
+        cursor = Number(result.nextCursor);
+        if (!Number.isInteger(cursor) || cursor < previousCursor) {
+          throw new Error('The image resize response contained an invalid batch cursor.');
+        }
+        resized += Number(result.resized) || 0;
+        skipped += Number(result.skipped) || 0;
+        failed += Number(result.failed) || 0;
+        firstFailure ||= result.failedDetails?.[0] || '';
+        setResizeProgress(`Processed ${Math.min(cursor, total)} of ${total} blog images...`);
+
+        if (!result.hasMore) break;
+        if (cursor === previousCursor) throw new Error('Image resize stopped before all batches were processed.');
+      } while (true);
+
+      if (total === 0) {
+        notify('No Blog Images', 'No featured blog images were found to resize.', 'info');
+      } else {
+        const message = `Resized ${resized} image(s). Skipped ${skipped} image(s) (remote, unavailable, or already sized). Failed ${failed}.${firstFailure ? ` First error: ${firstFailure}` : ''}`;
+        notify(failed ? 'Resize Finished with Errors' : 'Blog Images Resized', message, failed ? 'warning' : 'success');
+      }
+    } catch (error) {
+      notify('Blog Image Resize Failed', error instanceof Error ? error.message : 'Failed to resize blog images.', 'error');
+    } finally {
+      setResizingImages(false);
+      setResizeProgress('');
+    }
+  };
+
+  const confirmBlogImageResize = () => {
+    setConfirmConfig({
+      icon: <Expand className="w-4 h-4 text-amber-400" />,
+      title: 'Resize Blog Images',
+      message: 'This will overwrite each unique local blog featured image with a 1400 × 800 image that preserves the full original using padding. Image URLs and blog database references stay unchanged. A private backup of each original is kept; remote images are skipped. Any other page using the same image file will also show the resized image.',
+      confirmText: 'Resize Images',
+      cancelText: 'Cancel',
+      variant: 'warning',
+      onConfirm: runBlogImageResize,
+    });
+  };
+
   const filtered = blogs.filter((b) => {
     const q = search.trim().toLowerCase();
     const matchesSearch = !q || b.title?.toLowerCase().includes(q) || b.slug?.toLowerCase().includes(q);
@@ -125,14 +191,26 @@ export default function AdminBlogsPage() {
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900 m-0">Blog Posts</h1>
             <p className="text-xs text-soft-ink mt-0.5 mb-0">Sort by date or use Featured / manual order to reorder posts; the top post is featured on the live website.</p>
+            {resizeProgress && <p role="status" className="text-xs text-primary mt-2 mb-0">{resizeProgress}</p>}
           </div>
-          <Link
-            href="/admin/blogs/edit"
-            className="bg-primary text-white px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center gap-2 shadow-lg border-none cursor-pointer hover:bg-white hover:text-primary transition-colors no-underline"
-          >
-            <Plus className="w-4 h-4" />
-            Create New Blog
-          </Link>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={confirmBlogImageResize}
+              disabled={resizingImages || blogs.length === 0}
+              className="bg-amber-100 text-amber-900 px-4 py-2.5 rounded-xl font-bold text-xs inline-flex items-center gap-2 border border-amber-200 cursor-pointer hover:bg-amber-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Expand className="w-4 h-4" />
+              {resizingImages ? 'Resizing Images...' : 'Resize Blog Images'}
+            </button>
+            <Link
+              href="/admin/blogs/edit"
+              className="bg-primary text-white px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center gap-2 shadow-lg border-none cursor-pointer hover:bg-white hover:text-primary transition-colors no-underline"
+            >
+              <Plus className="w-4 h-4" />
+              Create New Blog
+            </Link>
+          </div>
         </div>
 
         {/* Filter Bar */}

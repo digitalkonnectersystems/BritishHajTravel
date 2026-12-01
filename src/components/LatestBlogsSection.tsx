@@ -58,7 +58,7 @@ export default function LatestBlogsSection({ data, blogs, isHomepage = false }: 
                     alt={blog.title || 'Blog article'}
                     fill
                     unoptimized
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="object-cover transition-transform duration-500"
                   />
                 </div>
                 <div className="flex flex-col flex-1 p-5">

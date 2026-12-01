@@ -85,7 +85,7 @@ export default async function BlogsListingPage() {
                   <MediaImg
                     src={getBlogFeaturedImage(featured.featuredImage)}
                     alt={featured.title}
-                    className="w-full h-full object-cover absolute inset-0 group-hover:scale-105 transition-transform duration-700"
+                    className="w-full h-full absolute inset-0 duration-700"
                   />
                   <div className="absolute inset-0 bg-gradient-to-r from-black/20 to-transparent" />
                   <span className="absolute top-4 left-4 text-[11px] font-extrabold bg-red text-white px-3 py-1 rounded-full uppercase tracking-wide">
