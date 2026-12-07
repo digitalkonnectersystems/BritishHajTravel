@@ -3,7 +3,6 @@ import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
-import { put } from '@vercel/blob';
 import { getCurrentSession } from '@/lib/auth';
 import { logAdminActivityAction } from '@/actions/activityActions';
 import { db } from '@/db';
@@ -56,7 +55,7 @@ export async function POST(req: NextRequest) {
     }
 
     const provider = (process.env.MEDIA_STORAGE_PROVIDER || 'local').toLowerCase();
-    if (!['blob', 'remote', 'local'].includes(provider)) {
+    if (!['remote', 'local'].includes(provider)) {
       return NextResponse.json({ success: false, error: 'Unknown MEDIA_STORAGE_PROVIDER' }, { status: 500 });
     }
     if (provider === 'local' && process.env.VERCEL) {
@@ -120,7 +119,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Validate SVG BEFORE sending bytes to any storage provider.
-    // Use the checked file for remote/Blob uploads as well as local storage.
+    // Use the checked file for remote uploads as well as local storage.
     let safeFile: File = file;
     let checkedSvgBuffer: Buffer | null = null;
     if (cleanExt === '.svg') {
@@ -146,10 +145,8 @@ export async function POST(req: NextRequest) {
     const autoAltText = rawAltText || filenameAlt(preferredFilename);
 
     // Provider is explicit; no cross-provider fallback is permitted.
-    // An optional remote media server stores media outside Vercel Blob. The remote
-    // server requires a private bearer token and must return a public HTTPS URL.
-    // Do NOT fall back to Blob when remote uploads fail: doing so would silently
-    // increase Vercel Blob usage again.
+    // The remote media server requires a private bearer token and must return
+    // a public HTTPS URL. Remote failures never fall back to local storage.
     if (provider === 'remote') {
       const endpoint = process.env.MEDIA_UPLOAD_ENDPOINT;
       const token = process.env.MEDIA_UPLOAD_TOKEN;
@@ -181,42 +178,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Existing Blob provider remains available until the remote host is ready.
-    if (provider === 'blob' && process.env.BLOB_READ_WRITE_TOKEN) {
-      try {
-        let blobPath = '';
-        let blob: Awaited<ReturnType<typeof put>> | undefined;
-        let finalFilename = preferredFilename;
-        for (let suffix = 0; suffix <= 999; suffix++) {
-          finalFilename = `${safeBaseName}${suffix ? `-${suffix}` : ''}${cleanExt}`;
-          blobPath = `images_BHT/${subfolder}/${finalFilename}`;
-          try {
-            blob = await put(blobPath, safeFile, { access: 'public', addRandomSuffix: false, allowOverwrite: false });
-            break;
-          } catch (error) {
-            if (!/already exists|already exist|pathname.*exists/i.test(String(error))) throw error;
-          }
-        }
-        if (!blob) throw new Error('No available filename');
-
-        await db.insert(mediaFiles).values({name:finalFilename,relativePath:blob.url,altText:autoAltText,contentHash:hashBuffer(Buffer.from(await safeFile.arrayBuffer())),mimeType:cleanExt==='.svg'?'image/svg+xml':safeFile.type||'application/octet-stream',sizeBytes:safeFile.size,storage:'blob'}).onDuplicateKeyUpdate({set:{sizeBytes:safeFile.size,status:'active',updatedAt:new Date()}});
-        revalidateTag('media-alt', 'max');
-        await logAdminActivityAction({type:'media',action:'Uploaded Media File',details:`Uploaded ${preferredFilename} to blob storage`});
-        return NextResponse.json({
-          success: true,
-          url: blob.url,
-          relativePath: blobPath, altText: autoAltText,
-        });
-      } catch (blobErr: any) {
-        console.error('Vercel Blob upload failed:', blobErr);
-        return NextResponse.json({ success: false, error: 'Vercel Blob upload failed. Check Blob storage and limits.' }, { status: 502 });
-      }
-    }
-    if (provider === 'blob') {
-      return NextResponse.json({ success: false, error: 'Blob provider selected but BLOB_READ_WRITE_TOKEN is missing. No automatic local fallback was attempted.' }, { status: 503 });
-    }
-
-    // Explicit local provider: writes never silently fall back from Blob or remote.
+    // Explicit local provider: writes never silently fall back from remote.
     try {
       const findReusableLocalMedia = async (contentSha: string) => {
         const candidates = await db
@@ -302,13 +264,13 @@ export async function POST(req: NextRequest) {
         altText: autoAltText,
       });
     } catch (fsErr: any) {
-      // If local filesystem is read-only (EROFS) and Blob wasn't configured
+      // If local filesystem is read-only (EROFS)
       if (fsErr.code === 'EROFS') {
         return NextResponse.json(
           {
             success: false,
             error:
-              'This deployment has read-only filesystem storage. Configure Blob or a remote media server.',
+              'This deployment has read-only filesystem storage. Configure a writable persistent media directory or a remote media server.',
           },
           { status: 500 }
         );

@@ -19,11 +19,16 @@ async function runMigrationAndSeed() {
       port,
       user,
       password,
+      // Use the same safe wire encoding as the application pool.
+      charset: 'utf8mb4_unicode_ci',
+      multipleStatements: false,
     });
 
     console.log(`Creating database \`${database}\` if not exists...`);
-    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${database}\`;`);
-    await connection.query(`USE \`${database}\`;`);
+    // Database names are identifiers, not bind parameters. Escape as one identifier.
+    const databaseIdentifier = `\`${database.replace(/`/g, '``')}\``;
+    await connection.query(`CREATE DATABASE IF NOT EXISTS ${databaseIdentifier} DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
+    await connection.query(`USE ${databaseIdentifier};`);
 
     const tableStatements = [
       `CREATE TABLE IF NOT EXISTS \`users\` (

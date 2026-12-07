@@ -33,6 +33,10 @@ const poolConnection =
     password,
     database,
 
+    // Pin the wire encoding to a Unicode charset (GHSA-jxvc-9hcf-fw42).
+    charset: 'utf8mb4_unicode_ci',
+    multipleStatements: false,
+
     ssl: useSsl
       ? {
           rejectUnauthorized: true,
