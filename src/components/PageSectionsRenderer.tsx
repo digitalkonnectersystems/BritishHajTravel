@@ -13,6 +13,7 @@ import UpcomingUmrahPackages from '@/components/UpcomingUmrahPackages';
 import TravelServicesSection from '@/components/TravelServicesSection';
 import WhatWeProvideSection from '@/components/WhatWeProvideSection';
 import HajjPackagesSection from '@/components/HajjPackagesSection';
+import VideoGridSection from '@/components/VideoGridSection';
 import PackageCustomizationCTA from '@/components/PackageCustomizationCTA';
 import ContactInfoCardsSection from '@/components/ContactInfoCardsSection';
 import ContactMapsSection from '@/components/ContactMapsSection';
@@ -620,6 +621,10 @@ export default function PageSectionsRenderer({ sections, pageData, initialPackag
 
         if (sec.type === "Hajj Packages" || sec.type === "Packages Grid") {
           return <div key={idx}><HajjPackagesSection data={sec.data} initialPackages={initialPackageData?.hajj} pageData={pageData} />{pageData?.slug === '/hajj-packages' && !sections.slice(0, idx).some((p: any) => ['Hajj Packages', 'Packages Grid'].includes(p.type) && p.hidden !== true) && <PackageCustomizationCTA journey='hajj' />}</div>;
+        }
+
+        if (sec.type === 'Video Grid') {
+          return <VideoGridSection key={sec.id || idx} data={sec.data || {}} />;
         }
 
         if (sec.type === 'Featured Travel Experiences') {

@@ -194,6 +194,13 @@ Every section uses this structure in the database:
 - `items`: Array of FAQ items with `question` and ordered `answerBlocks`
 - `answerBlocks`: Array of `{ type: 'text', content }`, `{ type: 'image', url, alt }`, or `{ type: 'video', url }`
 
+### 24. Video Grid
+**Used on:** Any CMS page
+**Fields:**
+- `title` (heading)
+- `subheading` (short label displayed above the heading)
+- `videos`: Array of YouTube URLs; supported formats include watch, youtu.be, Shorts, live, and embed links.
+
 ## Plan for Implementation
 1. Go through `src/app/admin/pages/edit/page.tsx` and ensure ALL these section types exist in `SECTION_CATALOG`.
 2. Add comprehensive default data to the catalog.

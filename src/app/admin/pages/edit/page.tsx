@@ -406,6 +406,8 @@ const SECTION_CATALOG: SectionCategory[] = [
 
       { type: 'Elegant Video Section', description: 'Two-column section with text on the left, an MP4 video on the right, and an optional button.', pages: ['Any Page'] },
 
+      { type: 'Video Grid', description: 'Responsive grid of YouTube videos with an editable heading and subheading.', pages: ['Any Page'] },
+
       { type: 'Pilgrimage Offers & Quick Links', description: 'Two matching pink offer panels with image, feature checklist, three quick-link cards, Hajj CTA, editable slugs, and a centered eyebrow and heading.', pages: ['Any Page', 'Homepage', 'Hajj Packages', 'Umrah Packages'] },
 
     ],
@@ -1420,6 +1422,12 @@ function PageBuilderContent() {
       defaultData = {
         image: '',
         alt: '',
+      };
+    } else if (type === 'Video Grid') {
+      defaultData = {
+        subheading: 'Luxury Hajj Videos',
+        title: 'Hajj Packages 2027',
+        videos: [],
       };
     } else if (type === 'Featured Travel Experiences') {
       // Store the default copy in the section JSON, rather than hard-coding it on the frontend.
@@ -5176,7 +5184,7 @@ function PageBuilderContent() {
                               </div>
                             )}
 
-                            {sec.type !== 'Banner Logo' && sec.type !== 'Latest Blogs Grid' && sec.type !== 'Blog Posts Carousel' && sec.type !== 'Testimonials' && sec.type !== 'Hajj Services Grid' && sec.type !== 'Elegant Text Content' && sec.type !== 'Elegant Video Section' && sec.type !== 'Pilgrimage Offers & Quick Links' && sec.type !== 'Text Block (Rich Text)' && sec.type !== 'Packages Content (Rich Text)' && sec.type !== 'Plan Your Own Package Form' && sec.type !== 'Flight Enquiry Form' && sec.type !== 'Hajj 2027 Registration Form' && sec.type !== 'YOSR Al Mashaer Hajj Form' && sec.type !== 'Umrah Enquiry 2026-27 Form' && !['Package Detail Blocks', 'Package Flight Details', 'Package Hotel Details', 'Package Occupancy Prices', 'Package Inclusions', 'Package Detail Gallery'].includes(sec.type) && (
+                            {sec.type !== 'Banner Logo' && sec.type !== 'Latest Blogs Grid' && sec.type !== 'Blog Posts Carousel' && sec.type !== 'Testimonials' && sec.type !== 'Hajj Services Grid' && sec.type !== 'Elegant Text Content' && sec.type !== 'Elegant Video Section' && sec.type !== 'Video Grid' && sec.type !== 'Pilgrimage Offers & Quick Links' && sec.type !== 'Text Block (Rich Text)' && sec.type !== 'Packages Content (Rich Text)' && sec.type !== 'Plan Your Own Package Form' && sec.type !== 'Flight Enquiry Form' && sec.type !== 'Hajj 2027 Registration Form' && sec.type !== 'YOSR Al Mashaer Hajj Form' && sec.type !== 'Umrah Enquiry 2026-27 Form' && !['Package Detail Blocks', 'Package Flight Details', 'Package Hotel Details', 'Package Occupancy Prices', 'Package Inclusions', 'Package Detail Gallery'].includes(sec.type) && (
 
                               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">
 
@@ -5267,7 +5275,68 @@ function PageBuilderContent() {
 
                             )}
 
-
+                            {sec.type === 'Video Grid' && (
+                              <div className="mt-1 space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
+                                <div>
+                                  <h4 className="m-0 text-xs font-extrabold uppercase text-primary">Video Grid</h4>
+                                  <p className="mb-0 mt-1 text-[11px] text-slate-500">Add YouTube watch, share, Shorts, or live links. Only the videos appear in the cards.</p>
+                                </div>
+                                <div className="grid gap-3 md:grid-cols-2">
+                                  <label className="block text-xs font-semibold text-slate-700">
+                                    Subheading
+                                    <input
+                                      type="text"
+                                      value={sec.data?.subheading || ''}
+                                      onChange={(e) => updateSectionData(sec.id, 'subheading', e.target.value)}
+                                      placeholder="Luxury Hajj Videos"
+                                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                                    />
+                                  </label>
+                                  <label className="block text-xs font-semibold text-slate-700">
+                                    Heading
+                                    <input
+                                      type="text"
+                                      value={sec.data?.title || ''}
+                                      onChange={(e) => updateSectionData(sec.id, 'title', e.target.value)}
+                                      placeholder="Hajj Packages 2027"
+                                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                                    />
+                                  </label>
+                                </div>
+                                <div className="space-y-2 border-t border-slate-100 pt-3">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-extrabold uppercase text-primary">YouTube Videos</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => updateSectionData(sec.id, 'videos', [...(Array.isArray(sec.data?.videos) ? sec.data.videos : []), ''])}
+                                      className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-bold text-white"
+                                    >
+                                      + Add Video
+                                    </button>
+                                  </div>
+                                  {(Array.isArray(sec.data?.videos) ? sec.data.videos : []).map((video: any, videoIndex: number, videos: any[]) => (
+                                    <div key={videoIndex} className="flex items-center gap-2">
+                                      <input
+                                        type="url"
+                                        value={typeof video === 'string' ? video : video?.url || ''}
+                                        onChange={(e) => updateSectionData(sec.id, 'videos', videos.map((entry, index) => index === videoIndex ? (typeof entry === 'string' ? e.target.value : { ...entry, url: e.target.value }) : entry))}
+                                        placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                                        className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => updateSectionData(sec.id, 'videos', videos.filter((_: any, index: number) => index !== videoIndex))}
+                                        aria-label={`Remove video ${videoIndex + 1}`}
+                                        title="Remove video"
+                                        className="rounded-md bg-red-50 p-2 text-red-700"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
 
                             {(sec.type === 'Latest Blogs Grid' || sec.type === 'Blog Posts Carousel') && (
 
