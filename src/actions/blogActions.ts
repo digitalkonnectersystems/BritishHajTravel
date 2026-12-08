@@ -9,6 +9,7 @@ import { revalidatePath, updateTag, unstable_cache } from 'next/cache';
 import { logAdminActivityAction } from '@/actions/activityActions';
 import { normalizeBlogFaqs, validateBlogFaqs, type BlogFaqSection } from '@/lib/blogFaq';
 import { ENQUIRY_FORM_CATALOG } from '@/lib/formEnquiryCatalog';
+import { normalizeBlogSections, type BlogContentSection } from '@/lib/blogSections';
 
 // ─── Auto-slugify title ────────────────────────────────────────────────────
 export async function slugifyBlogTitle(title: string): Promise<string> {
@@ -224,6 +225,7 @@ export interface BlogSavePayload {
   showHajjPackages?: boolean;
   umrahPackageCategoryId?: number | null;
   hajjPackageCategoryId?: number | null;
+  sections?: BlogContentSection[] | null;
 }
 
 export async function saveBlogAction(data: BlogSavePayload) {
@@ -248,6 +250,7 @@ export async function saveBlogAction(data: BlogSavePayload) {
     showHajjPackages,
     umrahPackageCategoryId,
     hajjPackageCategoryId,
+    sections,
   } = data;
 
   const validFormKeys = new Set<string>(ENQUIRY_FORM_CATALOG.map((form) => form.key));
@@ -260,6 +263,7 @@ export async function saveBlogAction(data: BlogSavePayload) {
   const faqValidationError = faqs === undefined ? null : validateBlogFaqs(faqs);
   if (faqValidationError) return { success: false, error: faqValidationError };
   const cleanedFaqs = faqs === undefined ? undefined : normalizeBlogFaqs(faqs);
+  const cleanedSections = sections === undefined ? undefined : normalizeBlogSections(sections);
 
   let parsedPublishedAt: Date | null = null;
   if (typeof publishedAt === 'string' && publishedAt.trim() !== '') {
@@ -312,6 +316,7 @@ export async function saveBlogAction(data: BlogSavePayload) {
       if (showHajjPackages !== undefined) updateData.showHajjPackages = showHajjPackages;
       if (umrahPackageCategoryId !== undefined) updateData.umrahPackageCategoryId = umrahPackageCategoryId;
       if (hajjPackageCategoryId !== undefined) updateData.hajjPackageCategoryId = hajjPackageCategoryId;
+      if (cleanedSections !== undefined) updateData.sections = JSON.stringify(cleanedSections);
       // Legacy callers that do not provide FAQs must not erase existing Q&As.
       if (cleanedFaqs !== undefined) updateData.faqs = cleanedFaqs;
       // Editing an existing blog without selecting a new date must not
@@ -358,6 +363,7 @@ export async function saveBlogAction(data: BlogSavePayload) {
         showHajjPackages: showHajjPackages ?? true,
         umrahPackageCategoryId: umrahPackageCategoryId ?? null,
         hajjPackageCategoryId: hajjPackageCategoryId ?? null,
+        sections: JSON.stringify(cleanedSections ?? normalizeBlogSections(null)),
         isPublished,
         // New blog: if the date picker is empty, save the current date.
         // Drizzle serializes Date into the existing published_at TIMESTAMP.

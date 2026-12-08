@@ -340,6 +340,9 @@ export const blogPosts = mysqlTable('blog_posts', {
   showHajjPackages: boolean('show_hajj_packages').notNull().default(true),
   umrahPackageCategoryId: int('umrah_package_category_id').references(() => packageCategories.id, { onDelete: 'set null' }),
   hajjPackageCategoryId: int('hajj_package_category_id').references(() => packageCategories.id, { onDelete: 'set null' }),
+  // Ordered main-column layout. Built-in blog blocks and reusable CMS page sections
+  // share this sequence; sidebar widgets remain controlled independently.
+  sections: longtext('sections'),
   isPublished: boolean('is_published').notNull().default(true),
   publishedAt: timestamp('published_at'),
   seoSettings: json('seo_settings'),

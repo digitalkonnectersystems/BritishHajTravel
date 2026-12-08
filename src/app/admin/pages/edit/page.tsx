@@ -2,7 +2,7 @@
 
 
 
-import { Fragment, useState, useEffect, useRef, Suspense } from 'react';
+import { Fragment, useState, useEffect, useRef, useContext, Suspense } from 'react';
 
 import Link from 'next/link';
 
@@ -47,6 +47,7 @@ import HomepageSideBannerFields, { DEFAULT_HOMEPAGE_SIDE_BANNERS, readHomepageSi
 import { DEFAULT_FEATURED_TRAVEL_SECTION } from '@/lib/featuredTravelExperiences';
 
 import { formatTravelMonth } from '@/lib/packageHelpers';
+import { PageSectionBuilderContext, type SharedPageSectionItem } from '@/components/admin/pageSectionBuilderContext';
 
 
 
@@ -504,29 +505,19 @@ const SECTION_OPTIONS = SECTION_CATALOG.flatMap((cat) => cat.items.map((i) => i.
 
 
 
-interface SectionItem {
-
-  id: string;
-
-  type: string;
-
-  title: string;
-
-  hidden?: boolean;
-
-  data?: Record<string, any>;
-
-}
-
-
+type SectionItem = Omit<SharedPageSectionItem, 'data'> & { data?: Record<string, any> };
 
 function PageBuilderContent() {
 
   const searchParams = useSearchParams();
+  const embeddedBuilder = useContext(PageSectionBuilderContext);
+  const embeddedSections = embeddedBuilder?.sections;
+  const onEmbeddedSectionsChange = embeddedBuilder?.onChange;
+  const embeddedMode = embeddedBuilder !== null;
   const guideEditorMode = usePathname().startsWith('/admin/guides/edit');
   const processingMode = searchParams.get('table') === 'visa_processing';
 
-  const pageId = searchParams.get('id') ? Number(searchParams.get('id')) : null;
+  const pageId = !embeddedMode && searchParams.get('id') ? Number(searchParams.get('id')) : null;
 
 
 
@@ -637,7 +628,28 @@ function PageBuilderContent() {
     { icon: 'shield', first: 'Hassle-Free', second: 'Process' },
   ]);
 
-  const [sections, setSections] = useState<SectionItem[]>([]);
+  const [sections, setSections] = useState<SectionItem[]>(() => embeddedSections ? embeddedSections.map((section) => ({ ...section, data: section.data as Record<string, any> | undefined })) : []);
+  const embeddedSectionsKey = embeddedMode ? JSON.stringify(embeddedSections) : '';
+  const lastEmbeddedNotification = useRef('');
+
+  useEffect(() => {
+    if (!embeddedMode) return;
+    const currentKey = JSON.stringify(sections);
+    // The embedded blog layout is an external state source for this editor.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (currentKey !== embeddedSectionsKey) setSections((embeddedSections || []).map((section) => ({ ...section, data: section.data as Record<string, any> | undefined })));
+    // Only react to parent-originated section changes here. Internal editor
+    // changes are propagated by the following effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embeddedMode, embeddedSectionsKey]);
+
+  useEffect(() => {
+    if (!embeddedMode || !onEmbeddedSectionsChange) return;
+    const key = JSON.stringify(sections);
+    if (key === lastEmbeddedNotification.current) return;
+    lastEmbeddedNotification.current = key;
+    onEmbeddedSectionsChange(sections);
+  }, [embeddedMode, onEmbeddedSectionsChange, sections]);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
@@ -2208,6 +2220,11 @@ function PageBuilderContent() {
 
   const removeSection = (id: string, title?: string) => {
 
+    if (embeddedMode) {
+      setSections((prevSections) => prevSections.filter((section) => section.id !== id));
+      return;
+    }
+
     setConfirmConfig({
 
       icon: <Trash2 className="w-3 h-3 text-red" />,
@@ -2439,7 +2456,22 @@ function PageBuilderContent() {
 
   return (
 
-    <div className="flex flex-col gap-5 font-sans text-slate-800">
+    <div id={embeddedMode ? 'embedded-page-section-editor' : undefined} className="flex flex-col gap-5 font-sans text-slate-800">
+
+      {embeddedMode && <style>{`
+        #embedded-page-section-editor :has(#shared-page-section-builder) > *:not(:has(#shared-page-section-builder)):not(#shared-page-section-builder):not(.shared-section-portal) { display: none !important; }
+        #embedded-page-section-editor #shared-page-section-builder { margin: 0 !important; border: 0 !important; box-shadow: none !important; background: transparent !important; }
+        #embedded-page-section-editor .page-section-builder-tabs,
+        #embedded-page-section-editor .page-section-builder-heading { display: none !important; }
+        #embedded-page-section-editor .page-section-builder-panel { padding: 0 !important; }
+        #embedded-page-section-editor .page-section-builder-toolbar { margin: 0 !important; min-height: 0 !important; }
+        #embedded-page-section-editor .page-section-add-control { position: absolute !important; top: 24px; right: 24px; z-index: 40; }
+        #embedded-page-section-editor .page-section-editor-list { margin-top: 20px; border-top: 1px solid rgb(226 232 240); padding-top: 20px; }
+        @media (max-width: 640px) {
+          #embedded-page-section-editor .page-section-add-control { position: relative !important; top: auto; right: auto; margin-bottom: 16px; }
+          #embedded-page-section-editor .page-section-builder-toolbar { justify-content: flex-start !important; }
+        }
+      `}</style>}
 
 
 
@@ -4602,13 +4634,13 @@ function PageBuilderContent() {
 
           {/* Dynamic Builder Tabs */}
 
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-xs">
+          <div id="shared-page-section-builder" className="bg-white rounded-2xl border border-slate-100 shadow-xs">
 
 
 
             {/* Tab Bar Header */}
 
-            <div className="flex border-b border-slate-100 bg-slate-50 px-4">
+            <div className="page-section-builder-tabs flex border-b border-slate-100 bg-slate-50 px-4">
 
               {[
 
@@ -4618,7 +4650,7 @@ function PageBuilderContent() {
 
                 { key: 'seo', label: '🔍 SEO Center' },
 
-              ].map((t) => (
+              ].filter((tab) => !embeddedMode || tab.key === 'sections').map((t) => (
 
                 <button
 
@@ -4642,15 +4674,15 @@ function PageBuilderContent() {
 
             {/* Tab Content Panel */}
 
-            <div className="p-6">
+            <div className="page-section-builder-panel p-6">
 
               {activeTab === 'sections' && (
 
                 <div>
 
-                  <div className="flex justify-between items-center mb-5">
+                  <div className="page-section-builder-toolbar flex justify-between items-center mb-5">
 
-                    <div>
+                    <div className="page-section-builder-heading">
 
                       <h3 className="text-base font-extrabold m-0 text-slate-900">{guideEditorMode ? 'Guide Page Sections' : 'Page Sections'}</h3>
 
@@ -4662,7 +4694,7 @@ function PageBuilderContent() {
 
                     {/* Add Section Dropdown Button — Grouped by Page with Hover Preview */}
 
-                    <div className="relative" ref={dropdownRef}>
+                    <div className="page-section-add-control relative" ref={dropdownRef}>
 
                       <button
 
@@ -4771,7 +4803,7 @@ function PageBuilderContent() {
 
                   {/* Section List */}
 
-                  <div className="flex flex-col gap-3">
+                  <div className="page-section-editor-list flex flex-col gap-3">
 
                     {sections.map((sec, index) => (
 
@@ -13502,6 +13534,7 @@ function PageBuilderContent() {
 
       </div>
 
+      <div className="shared-section-portal">
       <ConfirmModal config={confirmConfig} onClose={() => setConfirmConfig(null)} />
 
       <AdminPackageDetailModal
@@ -13575,6 +13608,7 @@ function PageBuilderContent() {
           }
         }}
       />
+      </div>
     </div>
   );
 }
@@ -13582,6 +13616,14 @@ function PageBuilderContent() {
 
 
 export default function PageBuilderPage() {
+  const embeddedBuilder = useContext(PageSectionBuilderContext);
+  if (embeddedBuilder) {
+    return (
+      <Suspense fallback={<div className="font-sans">Loading Section Editor...</div>}>
+        <PageBuilderContent />
+      </Suspense>
+    );
+  }
   return (
     <AdminLayout user={{ name: 'Admin', role: 'super_admin' }}>
       <Suspense fallback={<div className="font-sans">Loading Page Editor...</div>}>

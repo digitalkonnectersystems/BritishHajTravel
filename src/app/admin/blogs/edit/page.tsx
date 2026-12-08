@@ -15,7 +15,9 @@ import { Save, Upload, ArrowLeft, Sliders, Eye } from 'lucide-react';
 
 import CategoryDropdown from '@/components/admin/CategoryDropdown';
 import BlogFaqEditor from '@/components/admin/BlogFaqEditor';
+import BlogSectionsEditor from '@/components/admin/BlogSectionsEditor';
 import { EMPTY_BLOG_FAQS, normalizeBlogFaqs, validateBlogFaqs } from '@/lib/blogFaq';
+import { BLOG_BUILTIN_SECTION_TYPES, normalizeBlogSections } from '@/lib/blogSections';
 import { ENQUIRY_FORM_CATALOG } from '@/lib/formEnquiryCatalog';
 import { getPackageCategories, type PackageCategoryWithCount } from '@/actions/packageCategoryActions';
 
@@ -49,6 +51,7 @@ function BlogEditorInner() {
     showHajjPackages: true,
     umrahPackageCategoryId: '',
     hajjPackageCategoryId: '',
+    sections: normalizeBlogSections(null),
   });
   const [umrahCategories, setUmrahCategories] = useState<PackageCategoryWithCount[]>([]);
   const [hajjCategories, setHajjCategories] = useState<PackageCategoryWithCount[]>([]);
@@ -102,6 +105,7 @@ function BlogEditorInner() {
         showHajjPackages: b.showHajjPackages !== false,
         umrahPackageCategoryId: b.umrahPackageCategoryId ? String(b.umrahPackageCategoryId) : '',
         hajjPackageCategoryId: b.hajjPackageCategoryId ? String(b.hajjPackageCategoryId) : '',
+        sections: normalizeBlogSections(b.sections),
       });
     });
   }, [blogId]);
@@ -155,6 +159,7 @@ function BlogEditorInner() {
       showHajjPackages: form.showHajjPackages,
       umrahPackageCategoryId: form.umrahPackageCategoryId ? Number(form.umrahPackageCategoryId) : null,
       hajjPackageCategoryId: form.hajjPackageCategoryId ? Number(form.hajjPackageCategoryId) : null,
+      sections: form.sections,
     });
     setSaving(false);
     if (res.success) {
@@ -268,74 +273,41 @@ function BlogEditorInner() {
               />
             </div>
 
-            {/* Full Content */}
-            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs">
-              {fieldLabel('Form displayed before article content')}
-              <p className="text-[11px] text-gray-500 mb-2">
-                Choose an existing form to display above the blog article on its public detail page.
-              </p>
-              <select
-                value={form.formKey}
-                onChange={(e) => setForm((p) => ({ ...p, formKey: e.target.value }))}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-700 outline-none focus:border-primary"
-              >
-                <option value="">No form</option>
-                {ENQUIRY_FORM_CATALOG.map((item) => (
-                  <option key={item.key} value={item.key}>{item.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs">
-              {fieldLabel('Package categories displayed before article content')}
-              <p className="text-[11px] text-gray-500 mb-4">
-                Selected categories are shown after the form (if selected), with Hajj packages first and Umrah packages second.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  {fieldLabel('Hajj Packages')}
-                  <select
-                    value={form.hajjPackageCategoryId}
-                    onChange={(e) => setForm((p) => ({ ...p, hajjPackageCategoryId: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-700 outline-none focus:border-primary"
-                  >
-                    <option value="">Do not display Hajj packages</option>
-                    {hajjCategories.map((category) => (
-                      <option key={category.id} value={category.id}>{category.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  {fieldLabel('Umrah Packages')}
-                  <select
-                    value={form.umrahPackageCategoryId}
-                    onChange={(e) => setForm((p) => ({ ...p, umrahPackageCategoryId: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-700 outline-none focus:border-primary"
-                  >
-                    <option value="">Do not display Umrah packages</option>
-                    {umrahCategories.map((category) => (
-                      <option key={category.id} value={category.id}>{category.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Full Content */}
-            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs">
-              {fieldLabel('Full Blog Content', true)}
-              <p className="text-[11px] text-gray-500 mb-2">Supports HTML markup for headings, bold, lists, images etc.</p>
-              <TiptapEditor
-                value={form.content}
-                onChange={(html) => setForm((p) => ({ ...p, content: html }))}
-                minHeight="360px"
-                maxHeight="480px"
-              />
-              <p className="text-[10px] text-slate-300 mt-1.5">{form.content.length} characters</p>
-            </div>
-
-            {/* Reuse the same visible FAQ component as the CMS page builder. */}
-            <BlogFaqEditor value={form.faqs} onChange={(faqs) => setForm((current) => ({ ...current, faqs }))} />
+            <BlogSectionsEditor
+              sections={form.sections}
+              onChange={(sections) => setForm((current) => ({ ...current, sections }))}
+              renderBuiltin={(section) => {
+                if (section.type === BLOG_BUILTIN_SECTION_TYPES.form) return (
+                  <div>
+                    {fieldLabel('Form')}
+                    <p className="mb-2 text-[11px] text-gray-500">Choose an existing form. Its frontend position is controlled by the section position above.</p>
+                    <select value={form.formKey} onChange={(e) => setForm((p) => ({ ...p, formKey: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none focus:border-primary">
+                      <option value="">No form</option>
+                      {ENQUIRY_FORM_CATALOG.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                    </select>
+                  </div>
+                );
+                if (section.type === BLOG_BUILTIN_SECTION_TYPES.packageCategories) return (
+                  <div>
+                    <p className="mb-4 text-[11px] text-gray-500">Choose either or both package categories. They display together at this section position.</p>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div>{fieldLabel('Hajj Packages')}<select value={form.hajjPackageCategoryId} onChange={(e) => setForm((p) => ({ ...p, hajjPackageCategoryId: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700"><option value="">Do not display Hajj packages</option>{hajjCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
+                      <div>{fieldLabel('Umrah Packages')}<select value={form.umrahPackageCategoryId} onChange={(e) => setForm((p) => ({ ...p, umrahPackageCategoryId: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700"><option value="">Do not display Umrah packages</option>{umrahCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
+                    </div>
+                  </div>
+                );
+                if (section.type === BLOG_BUILTIN_SECTION_TYPES.content) return (
+                  <div>
+                    {fieldLabel('Full Blog Content', true)}
+                    <p className="mb-2 text-[11px] text-gray-500">The excerpt, featured image and article body move together as this section.</p>
+                    <TiptapEditor value={form.content} onChange={(html) => setForm((p) => ({ ...p, content: html }))} minHeight="360px" maxHeight="480px" />
+                    <p className="mt-1.5 text-[10px] text-slate-300">{form.content.length} characters</p>
+                  </div>
+                );
+                if (section.type === BLOG_BUILTIN_SECTION_TYPES.faqs) return <BlogFaqEditor value={form.faqs} onChange={(faqs) => setForm((current) => ({ ...current, faqs }))} />;
+                return null;
+              }}
+            />
           </div>
 
           {/* Right Column — Meta */}
