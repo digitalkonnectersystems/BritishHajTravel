@@ -1,9 +1,8 @@
 import { notFound } from 'next/navigation';
 import { getPageBySlug } from "@/actions/pageActions";
-import { getPackagesByType } from "@/actions/packageActions";
-import { isPackageCardVisible } from "@/lib/packageCardVisibility";
 import UmrahPackagesPageClient from "./UmrahPackagesPageClient";
 import { buildPageMetadata } from "@/lib/seoMetadata";
+import { loadCmsSectionContext } from "@/lib/cmsSectionContext";
 import type { Metadata } from "next";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,8 +14,17 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function UmrahPackagesPage() {
   const pageData = await getPageBySlug("/umrah-packages").catch(() => null);
   if (pageData?.status === 'draft') notFound();
-  const packages = await getPackagesByType("umrah").catch(() => []);
-  const umrahPackages = packages.filter((p: any) => p.type === 'umrah' && p.status === 'available' && isPackageCardVisible(p));
+  const sections = (() => {
+    if (!pageData?.sections) return [];
+    if (Array.isArray(pageData.sections)) return pageData.sections;
+    try {
+      const parsed = JSON.parse(String(pageData.sections));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })();
+  const sectionContext = await loadCmsSectionContext(sections);
 
-  return <UmrahPackagesPageClient initialPageData={pageData} packages={umrahPackages} />;
+  return <UmrahPackagesPageClient initialPageData={pageData} sectionContext={sectionContext} />;
 }

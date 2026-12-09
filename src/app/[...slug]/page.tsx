@@ -164,9 +164,7 @@ export default async function DynamicPage({
   }
 
   if (slugPath === '/umrah-packages') {
-    const packages = await getPackagesByType('umrah').catch(() => []);
-    const umrahPackages = packages.filter((p: any) => p.type === 'umrah' && p.status === 'available' && isPackageCardVisible(p));
-    return <UmrahPackagesPageClient initialPageData={page} packages={umrahPackages} />;
+    return <UmrahPackagesPageClient initialPageData={page} sectionContext={sectionContext} />;
   }
 
   const isFlightBooking = slug.join("/") === "airline-tickets-booking";
