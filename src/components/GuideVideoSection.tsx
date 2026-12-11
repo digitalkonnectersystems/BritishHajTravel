@@ -1,10 +1,24 @@
 export function getGuideVideoEmbedUrl(value: string) {
+  const trimmed = value.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trimmed)}`;
+  }
+
   try {
-    const url = new URL(value);
-    if (url.hostname === 'youtu.be' || url.hostname.endsWith('.youtube.com')) {
-      const videoId = url.hostname === 'youtu.be'
-        ? url.pathname.slice(1)
-        : url.searchParams.get('v') || url.pathname.match(/^\/embed\/([^/]+)/)?.[1];
+    const url = new URL(trimmed);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (
+      hostname === 'youtu.be'
+      || hostname === 'youtube.com'
+      || hostname.endsWith('.youtube.com')
+      || hostname === 'youtube-nocookie.com'
+      || hostname.endsWith('.youtube-nocookie.com')
+    ) {
+      const pathParts = url.pathname.split('/').filter(Boolean);
+      const videoId = hostname === 'youtu.be'
+        ? pathParts[0]
+        : url.searchParams.get('v')
+          || (['embed', 'shorts', 'live'].includes(pathParts[0]) ? pathParts[1] : null);
       return videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}` : null;
     }
     if (url.hostname === 'vimeo.com' || url.hostname.endsWith('.vimeo.com')) {

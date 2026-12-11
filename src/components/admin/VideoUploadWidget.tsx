@@ -20,7 +20,7 @@ export default function VideoUploadWidget({ value, onChange }: { value: string; 
           <video src={value} controls preload="metadata" className="aspect-video w-full bg-slate-950" />
           <div className="flex items-center justify-between gap-2 p-2">
             <button type="button" onClick={choose} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-800">
-              <Film className="h-4 w-4" /> Change MP4
+              <Film className="h-4 w-4" /> Change video
             </button>
             <button type="button" aria-label="Remove video" onClick={() => onChange('')} className="rounded-lg bg-red p-1.5 text-white">
               <Trash2 className="h-4 w-4" />
@@ -36,7 +36,7 @@ export default function VideoUploadWidget({ value, onChange }: { value: string; 
         type="text"
         value={value || ''}
         onChange={event => onChange(event.target.value)}
-        placeholder="Or paste an MP4 URL..."
+        placeholder="Or paste a YouTube or MP4 URL..."
         className="min-w-0 w-full max-w-md rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500"
       />
       <p className="m-0 text-[11px] text-gray-500">Choose or upload an MP4 in the Media Library (maximum 100 MB).</p>

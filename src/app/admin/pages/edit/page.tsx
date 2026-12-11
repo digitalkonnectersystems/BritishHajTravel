@@ -405,7 +405,7 @@ const SECTION_CATALOG: SectionCategory[] = [
 
       { type: 'Elegant Text Content', description: 'Two-column section with text on the left, an image on the right, and an optional button.', pages: ['Any Page'] },
 
-      { type: 'Elegant Video Section', description: 'Two-column section with text on the left, an MP4 video on the right, and an optional button.', pages: ['Any Page'] },
+      { type: 'Elegant Video Section', description: 'Two-column section with text on the left, a YouTube or uploaded MP4 video on the right, and an optional button.', pages: ['Any Page'] },
 
       { type: 'Video Grid', description: 'Responsive grid of YouTube videos with an editable heading and subheading.', pages: ['Any Page'] },
 
@@ -1728,6 +1728,7 @@ function PageBuilderContent() {
         paragraphTwo: '',
         content: '',
         videoUrl: '',
+        youtubeUrl: '',
         videoPoster: '',
         videoFit: 'cover',
         videoPosition: 'center',
@@ -8772,11 +8773,41 @@ function PageBuilderContent() {
                                 </div>
                                 <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                                   <span className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                                    MP4 Video (Optional)
+                                    Video source (optional)
                                   </span>
+                                  <label className="mb-3 block text-xs font-semibold text-slate-700">
+                                    YouTube URL
+                                    <input
+                                      type="text"
+                                      value={sec.data?.youtubeUrl || ''}
+                                      onChange={e => {
+                                        updateSectionData(sec.id, 'youtubeUrl', e.target.value);
+                                        if (e.target.value.trim()) updateSectionData(sec.id, 'videoUrl', '');
+                                      }}
+                                      placeholder="https://www.youtube.com/watch?v=..."
+                                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                                    />
+                                  </label>
+                                  {sec.data?.youtubeUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const ytId = getYouTubeVideoId(String(sec.data?.youtubeUrl || ''));
+                                        if (ytId) updateSectionData(sec.id, 'videoPoster', `https://i.ytimg.com/vi/${ytId}/maxresdefault.jpg`);
+                                      }}
+                                      disabled={!getYouTubeVideoId(String(sec.data?.youtubeUrl || ''))}
+                                      className="mb-3 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      Use YouTube Thumbnail
+                                    </button>
+                                  )}
+                                  <span className="mb-2 block text-xs font-semibold text-slate-700">Or select MP4 from Media Library</span>
                                   <VideoUploadWidget
                                     value={sec.data?.videoUrl || ''}
-                                    onChange={url => updateSectionData(sec.id, 'videoUrl', url)}
+                                    onChange={url => {
+                                      updateSectionData(sec.id, 'videoUrl', url);
+                                      if (url.trim()) updateSectionData(sec.id, 'youtubeUrl', '');
+                                    }}
                                   />
                                 </div>
                                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">

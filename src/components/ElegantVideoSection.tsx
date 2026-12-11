@@ -13,6 +13,7 @@ type ElegantVideoData = {
   paragraphTwo?: string;
   content?: string;
   videoUrl?: string;
+  youtubeUrl?: string;
   videoPoster?: string;
   videoFit?: 'cover' | 'contain' | 'fill';
   videoPosition?: string;
@@ -34,7 +35,9 @@ export default function ElegantVideoSection({ data = {} }: { data?: ElegantVideo
   const content = typeof data.content === 'string' ? data.content.trim() : '';
   const buttonText = typeof data.buttonText === 'string' ? data.buttonText.trim() : '';
   const buttonUrl = typeof data.buttonUrl === 'string' ? data.buttonUrl.trim() : '';
-  const rawVideoUrl = typeof data.videoUrl === 'string' ? data.videoUrl.trim() : '';
+  const rawMediaUrl = typeof data.videoUrl === 'string' ? data.videoUrl.trim() : '';
+  const rawYouTubeUrl = typeof data.youtubeUrl === 'string' ? data.youtubeUrl.trim() : '';
+  const rawVideoUrl = rawYouTubeUrl || rawMediaUrl;
   const videoUrl = isSafeMediaUrl(rawVideoUrl) ? rawVideoUrl : '';
   const embedUrl = videoUrl ? getGuideVideoEmbedUrl(videoUrl) : null;
   const directVideoUrl = videoUrl && !embedUrl ? videoUrl : '';
