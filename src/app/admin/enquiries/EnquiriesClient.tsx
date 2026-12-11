@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { updateEnquiryStatus, deleteEnquiryAction, getEnquiriesList } from '@/actions/enquiryActions';
+import { updateEnquiryStatus, deleteEnquiryAction, bulkDeleteEnquiryAction, getEnquiriesList } from '@/actions/enquiryActions';
 import { useAdminSession } from '@/components/admin/AdminSessionProvider';
 import { canDeleteEnquiries } from '@/lib/adminRoleAccess';
 import ConfirmModal, { ConfirmModalConfig } from '@/components/ui/ConfirmModal';
@@ -95,7 +95,12 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
       pending = true;
       try {
         const latest = await getEnquiriesList();
-        if (alive) { setEnquiries(latest); setRefreshError(''); }
+        if (alive) {
+          setEnquiries(latest);
+          const latestIds = new Set(latest.map((item: any) => item.id));
+          setSelectedIds((previous) => new Set([...previous].filter((id) => latestIds.has(id))));
+          setRefreshError('');
+        }
       } catch {
         if (alive) setRefreshError('Latest enquiries could not be fetched.');
       } finally { pending = false; }
@@ -112,6 +117,7 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [confirmConfig, setConfirmConfig] = useState<ConfirmModalConfig | null>(null);
   const [selectedEnquiry, setSelectedEnquiry] = useState<any | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (!selectedEnquiry) return;
@@ -224,7 +230,7 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
     setConfirmConfig({
       icon: <Trash2 className="w-4 h-4 text-red" />,
       title: `Delete Query ${refNum}?`,
-      message: `Are you sure you want to delete form query "${refNum}"? This will remove it permanently from the database.`,
+      message: `Are you sure you want to delete form query "${refNum}"? It will be moved to deleted records and hidden from this list.`,
       confirmText: 'Yes, Delete Query',
       cancelText: 'Cancel',
       variant: 'danger',
@@ -236,6 +242,54 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
           setTimeout(() => setSaveMsg(null), 2500);
         } else {
           alert(res.error || 'Failed to delete query.');
+        }
+      },
+    });
+  };
+
+  const toggleSelected = (id: number) => {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const filteredIds = filtered.map((item) => item.id);
+  const allFilteredSelected = filteredIds.length > 0 && filteredIds.every((id) => selectedIds.has(id));
+
+  const toggleFiltered = () => {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (allFilteredSelected) {
+        filteredIds.forEach((id) => next.delete(id));
+      } else {
+        filteredIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const handleBulkDelete = () => {
+    if (!allowDelete || selectedIds.size === 0) return;
+    const ids = [...selectedIds];
+    setConfirmConfig({
+      icon: <Trash2 className="w-4 h-4 text-red" />,
+      title: `Delete ${ids.length} selected quer${ids.length === 1 ? 'y' : 'ies'}?`,
+      message: `Are you sure you want to delete ${ids.length} selected form quer${ids.length === 1 ? 'y' : 'ies'}? They will be hidden and retained as soft-deleted records.`,
+      confirmText: `Delete ${ids.length} Quer${ids.length === 1 ? 'y' : 'ies'}`,
+      cancelText: 'Cancel',
+      variant: 'danger',
+      onConfirm: async () => {
+        const res = await bulkDeleteEnquiryAction(ids);
+        if (res.success) {
+          setEnquiries((previous) => previous.filter((item) => !ids.includes(item.id)));
+          setSelectedIds(new Set());
+          setSaveMsg(`${res.deleted} quer${res.deleted === 1 ? 'y' : 'ies'} deleted.`);
+          setTimeout(() => setSaveMsg(null), 2500);
+        } else {
+          alert(res.error || 'Failed to delete selected queries.');
         }
       },
     });
@@ -349,10 +403,30 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
 
       {/* Table Card */}
       <div className="bg-white rounded-3xl border border-slate-100 shadow-2xs overflow-hidden">
+        {selectedIds.size > 0 && allowDelete && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-red-100 bg-red-50 px-4 py-3">
+            <span className="text-xs font-bold text-red-800">{selectedIds.size} quer{selectedIds.size === 1 ? 'y' : 'ies'} selected</span>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setSelectedIds(new Set())} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">Clear selection</button>
+              <button type="button" onClick={handleBulkDelete} className="inline-flex items-center gap-1.5 rounded-lg bg-red px-3 py-2 text-xs font-bold text-white"><Trash2 className="h-3.5 w-3.5" />Delete selected</button>
+            </div>
+          </div>
+        )}
         <div className="min-w-0">
           <table className="hidden lg:table w-full table-fixed text-left text-xs border-collapse break-words">
             <thead>
               <tr className="bg-slate-900 text-slate-300 font-extrabold text-[10px] uppercase tracking-wider">
+                {allowDelete && (
+                  <th className="w-12 py-3 px-3 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredSelected}
+                      onChange={toggleFiltered}
+                      aria-label={allFilteredSelected ? 'Deselect all matching queries' : 'Select all matching queries'}
+                      className="h-4 w-4 cursor-pointer accent-red"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-4">Ref ID</th>
                 <th className="py-3 px-4">Form Tag</th>
                 <th className="py-3 px-4">Pilgrim Name</th>
@@ -365,7 +439,7 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-500 text-xs">
+                  <td colSpan={allowDelete ? 8 : 7} className="py-12 text-center text-gray-500 text-xs">
                     No form queries found matching filter criteria.
                   </td>
                 </tr>
@@ -379,6 +453,17 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
                   };
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
+                      {allowDelete && (
+                        <td className="py-3.5 px-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(item.id)}
+                            onChange={() => toggleSelected(item.id)}
+                            aria-label={`Select enquiry ${item.enquiryNumber || `QT-${item.id}`}`}
+                            className="h-4 w-4 cursor-pointer accent-red"
+                          />
+                        </td>
+                      )}
                       <td className="py-3.5 px-4 font-mono font-extrabold text-amber-600 text-xs">
                         {item.enquiryNumber || `QT-${item.id}`}
                       </td>
@@ -453,7 +538,18 @@ export default function EnquiriesClient({ initialEnquiries }: EnquiriesClientPro
             {filtered.length === 0 && <p className="p-5 text-xs text-gray-500">No form queries found.</p>}
             {filtered.map(item => <article key={item.id} className="p-4 space-y-2 text-xs min-w-0 break-words">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div><strong className="block text-slate-900">{item.fullName}</strong><span className="font-mono text-amber-700">{item.enquiryNumber}</span></div>
+                <div className="flex items-start gap-2">
+                  {allowDelete && (
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(item.id)}
+                      onChange={() => toggleSelected(item.id)}
+                      aria-label={`Select enquiry ${item.enquiryNumber || `QT-${item.id}`}`}
+                      className="mt-1 h-4 w-4 cursor-pointer accent-red"
+                    />
+                  )}
+                  <div><strong className="block text-slate-900">{item.fullName}</strong><span className="font-mono text-amber-700">{item.enquiryNumber}</span></div>
+                </div>
                 <span className="rounded-full bg-slate-100 px-2 py-1 font-semibold text-slate-700">{enquiryFormLabel(item.sourceForm)}</span>
               </div>
               <p className="break-all text-slate-600">{item.email} · {item.phone}</p>

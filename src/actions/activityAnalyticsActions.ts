@@ -18,7 +18,7 @@ export async function getActivityAnalyticsAction(period: ActivityPeriod = '14d')
       .from(activityLogs).where(and(gte(activityLogs.createdAt, start), lt(activityLogs.createdAt, endExclusive), isNull(activityLogs.deletedAt)))
       .groupBy(activityDay, activityType, activityLogs.name),
     db.select({ day: localDay(enquiries.createdAt), total: count() }).from(enquiries)
-      .where(whereDates(enquiries.createdAt)).groupBy(localDay(enquiries.createdAt)),
+      .where(and(whereDates(enquiries.createdAt), isNull(enquiries.deletedAt))).groupBy(localDay(enquiries.createdAt)),
     db.select({ day: localDay(notFoundHits.createdAt), total: count() }).from(notFoundHits)
       .where(and(gte(notFoundHits.createdAt, start), lt(notFoundHits.createdAt, endExclusive), isNull(notFoundHits.deletedAt)))
       .groupBy(localDay(notFoundHits.createdAt)),

@@ -9,7 +9,7 @@ import { isValidUkPhone } from '@/lib/ukPhone';
 
 import { db } from '@/db';
 import { enquiries, quoteEnquiries, packageBookingEnquiries, contactEnquiries, visaEnquiries, flightEnquiries, blogPosts } from '@/db/schema';
-import { eq, desc, inArray, and } from 'drizzle-orm';
+import { eq, desc, inArray, and, isNull } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { dispatchFormEmails, type FormEmailAudit } from '@/lib/emailService';
 import { logAdminActivityAction } from '@/actions/activityActions';
@@ -732,7 +732,7 @@ export async function getEnquiriesList() {
   await requireAdmin(['admin', 'enquiry_manager']);
 
   try {
-    return await db.select().from(enquiries).orderBy(desc(enquiries.createdAt));
+    return await db.select().from(enquiries).where(isNull(enquiries.deletedAt)).orderBy(desc(enquiries.createdAt));
   } catch (error) {
     console.error('Failed to load unified enquiry records:', error);
     throw new Error('Unable to load CRM enquiries. Verify that all required database columns have been migrated.');
@@ -743,7 +743,7 @@ export async function getQuoteEnquiriesList() {
   await requireAdmin(['admin', 'enquiry_manager']);
 
   try {
-    return await db.select().from(quoteEnquiries).orderBy(desc(quoteEnquiries.createdAt));
+    return await db.select().from(quoteEnquiries).where(isNull(quoteEnquiries.deletedAt)).orderBy(desc(quoteEnquiries.createdAt));
   } catch {
     return [];
   }
@@ -753,7 +753,7 @@ export async function getPackageBookingEnquiriesList() {
   await requireAdmin(['admin', 'enquiry_manager']);
 
   try {
-    return await db.select().from(packageBookingEnquiries).orderBy(desc(packageBookingEnquiries.createdAt));
+    return await db.select().from(packageBookingEnquiries).where(isNull(packageBookingEnquiries.deletedAt)).orderBy(desc(packageBookingEnquiries.createdAt));
   } catch {
     return [];
   }
@@ -763,7 +763,7 @@ export async function getContactEnquiriesList() {
   await requireAdmin(['admin', 'enquiry_manager']);
 
   try {
-    return await db.select().from(contactEnquiries).orderBy(desc(contactEnquiries.createdAt));
+    return await db.select().from(contactEnquiries).where(isNull(contactEnquiries.deletedAt)).orderBy(desc(contactEnquiries.createdAt));
   } catch {
     return [];
   }
@@ -872,7 +872,7 @@ export async function getFlightEnquiriesList() {
   await requireAdmin(['admin', 'enquiry_manager']);
 
   try {
-    return await db.select().from(flightEnquiries).orderBy(desc(flightEnquiries.createdAt));
+    return await db.select().from(flightEnquiries).where(isNull(flightEnquiries.deletedAt)).orderBy(desc(flightEnquiries.createdAt));
   } catch {
     return [];
   }
@@ -882,7 +882,7 @@ export async function getVisaEnquiriesList() {
   await requireAdmin(['admin', 'enquiry_manager']);
 
   try {
-    return await db.select().from(visaEnquiries).orderBy(desc(visaEnquiries.createdAt));
+    return await db.select().from(visaEnquiries).where(isNull(visaEnquiries.deletedAt)).orderBy(desc(visaEnquiries.createdAt));
   } catch {
     return [];
   }
@@ -912,21 +912,22 @@ async function syncDedicatedEnquiryStatus(row: EnquiryRow, status: string): Prom
 }
 
 async function deleteDedicatedEnquiry(row: EnquiryRow): Promise<void> {
+  const deletedAt = new Date();
   switch (row.type) {
     case 'quote_request':
-      await db.delete(quoteEnquiries).where(eq(quoteEnquiries.enquiryNumber, row.enquiryNumber));
+      await db.update(quoteEnquiries).set({ deletedAt, updatedAt: deletedAt }).where(eq(quoteEnquiries.enquiryNumber, row.enquiryNumber));
       break;
     case 'package_enquiry':
-      await db.delete(packageBookingEnquiries).where(eq(packageBookingEnquiries.bookingNumber, row.enquiryNumber));
+      await db.update(packageBookingEnquiries).set({ deletedAt, updatedAt: deletedAt }).where(eq(packageBookingEnquiries.bookingNumber, row.enquiryNumber));
       break;
     case 'general_contact':
-      await db.delete(contactEnquiries).where(eq(contactEnquiries.ticketNumber, row.enquiryNumber));
+      await db.update(contactEnquiries).set({ deletedAt, updatedAt: deletedAt }).where(eq(contactEnquiries.ticketNumber, row.enquiryNumber));
       break;
     case 'visa_enquiry':
-      await db.delete(visaEnquiries).where(eq(visaEnquiries.enquiryNumber, row.enquiryNumber));
+      await db.update(visaEnquiries).set({ deletedAt, updatedAt: deletedAt }).where(eq(visaEnquiries.enquiryNumber, row.enquiryNumber));
       break;
     case 'flight_enquiry':
-      await db.delete(flightEnquiries).where(eq(flightEnquiries.enquiryNumber, row.enquiryNumber));
+      await db.update(flightEnquiries).set({ deletedAt, updatedAt: deletedAt }).where(eq(flightEnquiries.enquiryNumber, row.enquiryNumber));
       break;
   }
 }
@@ -949,7 +950,7 @@ export async function updateEnquiryStatus(enquiryId: number, status: string, int
 
   const validatedStatus = status as (typeof ALLOWED_ENQUIRY_STATUSES)[number];
   try {
-    const found = await db.select().from(enquiries).where(eq(enquiries.id, enquiryId)).limit(1);
+    const found = await db.select().from(enquiries).where(and(eq(enquiries.id, enquiryId), isNull(enquiries.deletedAt))).limit(1);
     const row = found[0];
     if (!row) throw new Error(`Enquiry ${enquiryId} was not found.`);
 
@@ -986,12 +987,13 @@ export async function deleteEnquiryAction(id: number): Promise<{ success: boolea
   await requireAdmin(['admin']);
 
   try {
-    const found = await db.select().from(enquiries).where(eq(enquiries.id, id)).limit(1);
+    const found = await db.select().from(enquiries).where(and(eq(enquiries.id, id), isNull(enquiries.deletedAt))).limit(1);
     const row = found[0];
     if (!row) return { success: false, error: 'Enquiry not found.' };
 
     await deleteDedicatedEnquiry(row);
-    await db.delete(enquiries).where(eq(enquiries.id, id));
+    const deletedAt = new Date();
+    await db.update(enquiries).set({ deletedAt, updatedAt: deletedAt }).where(eq(enquiries.id, id));
 
     await logAdminActivityAction({
       type: 'enquiries',
@@ -1009,12 +1011,44 @@ export async function deleteEnquiryAction(id: number): Promise<{ success: boolea
   }
 }
 
+export async function bulkDeleteEnquiryAction(ids: number[]): Promise<{ success: boolean; deleted: number; error?: string }> {
+  await requireAdmin(['admin']);
+
+  try {
+    const validIds = [...new Set(ids)].filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 500);
+    if (validIds.length === 0) return { success: true, deleted: 0 };
+
+    const rows = await db.select().from(enquiries).where(and(inArray(enquiries.id, validIds), isNull(enquiries.deletedAt)));
+    if (rows.length === 0) return { success: true, deleted: 0 };
+
+    for (const row of rows) {
+      await deleteDedicatedEnquiry(row);
+    }
+    const deletedAt = new Date();
+    await db.update(enquiries).set({ deletedAt, updatedAt: deletedAt }).where(inArray(enquiries.id, rows.map(row => row.id)));
+
+    await logAdminActivityAction({
+      type: 'enquiries',
+      action: 'Bulk Deleted Form Enquiries',
+      details: `Soft-deleted ${rows.length} form enquiry records`,
+      previousEntry: rows,
+    });
+
+    revalidatePath('/admin/enquiries');
+    revalidatePath('/admin/dashboard');
+    return { success: true, deleted: rows.length };
+  } catch (error: any) {
+    console.error('Error bulk deleting enquiries:', error);
+    return { success: false, deleted: 0, error: error.message || 'Failed to delete selected queries.' };
+  }
+}
+
 export async function markEnquiriesReadAction(ids: number[]): Promise<{ success: boolean; error?: string }> {
   await requireAdmin(['admin']);
 
   try {
     if (!ids || ids.length === 0) return { success: true };
-    const rows = await db.select().from(enquiries).where(inArray(enquiries.id, ids));
+    const rows = await db.select().from(enquiries).where(and(inArray(enquiries.id, ids), isNull(enquiries.deletedAt)));
     await Promise.all(rows.map((row) => syncDedicatedEnquiryStatus(row, 'contacted')));
     await db.update(enquiries).set({ status: 'contacted', updatedAt: new Date() }).where(inArray(enquiries.id, ids));
 
@@ -1040,14 +1074,15 @@ export async function deleteEnquiriesBulkAction(ids: number[]): Promise<{ succes
 
   try {
     if (!ids || ids.length === 0) return { success: true };
-    const rows = await db.select().from(enquiries).where(inArray(enquiries.id, ids));
+    const rows = await db.select().from(enquiries).where(and(inArray(enquiries.id, ids), isNull(enquiries.deletedAt)));
     await Promise.all(rows.map(deleteDedicatedEnquiry));
-    await db.delete(enquiries).where(inArray(enquiries.id, ids));
+    const deletedAt = new Date();
+    await db.update(enquiries).set({ deletedAt, updatedAt: deletedAt }).where(inArray(enquiries.id, rows.map(row => row.id)));
 
     await logAdminActivityAction({
       type: 'enquiries',
       action: 'Deleted Enquiries in Bulk',
-      details: `Permanently removed ${rows.length} form enquiry records`,
+      details: `Soft-deleted ${rows.length} form enquiry records`,
       previousEntry: rows,
     });
 

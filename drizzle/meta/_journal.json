@@ -43,6 +43,13 @@
       "when": 1788950402000,
       "tag": "0005_destinations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1788950403000,
+      "tag": "0007_enquiry_soft_delete",
+      "breakpoints": true
     }
   ]
 }

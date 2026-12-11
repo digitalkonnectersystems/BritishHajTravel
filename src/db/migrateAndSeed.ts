@@ -127,6 +127,7 @@ async function runMigrationAndSeed() {
         \`email_delivery_status\` varchar(32),
         \`created_at\` timestamp DEFAULT (now()),
         \`updated_at\` timestamp DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+        \`deleted_at\` timestamp NULL,
         CONSTRAINT \`enquiries_id\` PRIMARY KEY(\`id\`),
         CONSTRAINT \`enquiries_enquiry_number_unique\` UNIQUE(\`enquiry_number\`)
       );`,
@@ -223,6 +224,12 @@ async function runMigrationAndSeed() {
       "ALTER TABLE `site_pages` ADD COLUMN `guide_card_data` text NULL;",
       "ALTER TABLE `visa_services` ADD COLUMN `seo_settings` longtext NULL;",
       "ALTER TABLE `enquiries` MODIFY COLUMN `type` enum('quote_request','package_enquiry','visa_enquiry','general_contact','flight_enquiry') NOT NULL DEFAULT 'quote_request';",
+      "ALTER TABLE `enquiries` ADD COLUMN `deleted_at` timestamp NULL;",
+      "ALTER TABLE `quote_enquiries` ADD COLUMN `deleted_at` timestamp NULL;",
+      "ALTER TABLE `package_booking_enquiries` ADD COLUMN `deleted_at` timestamp NULL;",
+      "ALTER TABLE `contact_enquiries` ADD COLUMN `deleted_at` timestamp NULL;",
+      "ALTER TABLE `visa_enquiries` ADD COLUMN `deleted_at` timestamp NULL;",
+      "ALTER TABLE `flight_enquiries` ADD COLUMN `deleted_at` timestamp NULL;",
     ];
     for (const alterSql of alterStatements) {
       try {

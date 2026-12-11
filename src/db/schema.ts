@@ -233,6 +233,7 @@ export const enquiries = mysqlTable('enquiries', {
   emailDeliveryStatus: varchar('email_delivery_status', { length: 32 }),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 // 7a. Dedicated Table: Get a Free Quote Form
@@ -247,6 +248,7 @@ export const quoteEnquiries = mysqlTable('quote_enquiries', {
   status: varchar('status', { length: 50 }).default('new'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 // 7b. Dedicated Table: Package Detail Sidebar Booking Form
@@ -267,6 +269,7 @@ export const packageBookingEnquiries = mysqlTable('package_booking_enquiries', {
   status: varchar('status', { length: 50 }).default('new'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 // 7c. Dedicated Table: Contact Us & Get In Touch Forms
@@ -282,6 +285,7 @@ export const contactEnquiries = mysqlTable('contact_enquiries', {
   status: varchar('status', { length: 50 }).default('new'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 // 7d. Dedicated Table: Saudi Visa Consultations Form
@@ -299,6 +303,7 @@ export const visaEnquiries = mysqlTable('visa_enquiries', {
   status: varchar('status', { length: 50 }).default('new'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 // 7e. Dedicated Table: Flight Inquiries Form
@@ -319,6 +324,7 @@ export const flightEnquiries = mysqlTable('flight_enquiries', {
   status: varchar('status', { length: 50 }).default('new'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 // 8. Blog Posts & Articles
