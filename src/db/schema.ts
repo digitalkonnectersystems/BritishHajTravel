@@ -596,3 +596,21 @@ export const mediaFiles = mysqlTable('media_files', {
   statusIdx: index('media_files_status_idx').on(table.status),
   hashIdx: index('media_files_hash_idx').on(table.contentHash),
 }));
+
+// Globally managed videos used by CMS Video Grid sections. `libraryKey` is the
+// stable value stored in page JSON; URLs can therefore change without editing
+// every page that uses the video.
+export const videoLibrary = mysqlTable('video_library', {
+  id: int('id').autoincrement().primaryKey(),
+  libraryKey: varchar('library_key', { length: 64 }).notNull().unique(),
+  title: varchar('title', { length: 255 }).notNull(),
+  sourceUrl: text('source_url').notNull(),
+  posterUrl: text('poster_url'),
+  legacySourceUrl: varchar('legacy_source_url', { length: 700 }).unique(),
+  status: mysqlEnum('status', ['published', 'draft']).notNull().default('published'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
+}, table => ({
+  statusDeletedIdx: index('video_library_status_deleted_idx').on(table.status, table.deletedAt),
+}));

@@ -55,7 +55,8 @@ import PlanYourOwnPackageSection from '@/components/PlanYourOwnPackageSection';
 import FlightEnquirySection from '@/components/FlightEnquirySection';
 import CmsBasicSection from '@/components/CmsBasicSections';
 import type { DirectoryCategory } from '@/lib/hotelSectionSelection';
-export default function PageSectionsRenderer({ sections, pageData, initialPackageData, initialDestinationData, initialBlogData, initialGuideData, initialHajjGuideGrids, publishedVisaCards, publishedSitePaths, initialHotelDirectory = [], socialLinks = [] }: { sections: any[], pageData?: any, initialPackageData?: any, initialDestinationData?: any[], initialBlogData?: any[], initialGuideData?: any[], initialHajjGuideGrids?: HajjGuideGridItem[], publishedVisaCards?: { slug: string; title: string }[], publishedSitePaths?: string[], initialHotelDirectory?: DirectoryCategory[], socialLinks?: { name: string; url: string; icon?: string; openInNewTab?: boolean }[] }) {
+import type { VideoLibraryItem } from '@/lib/videoLibrary';
+export default function PageSectionsRenderer({ sections, pageData, initialPackageData, initialDestinationData, initialBlogData, initialGuideData, initialHajjGuideGrids, initialVideoLibrary, publishedVisaCards, publishedSitePaths, initialHotelDirectory = [], socialLinks = [] }: { sections: any[], pageData?: any, initialPackageData?: any, initialDestinationData?: any[], initialBlogData?: any[], initialGuideData?: any[], initialHajjGuideGrids?: HajjGuideGridItem[], initialVideoLibrary?: VideoLibraryItem[], publishedVisaCards?: { slug: string; title: string }[], publishedSitePaths?: string[], initialHotelDirectory?: DirectoryCategory[], socialLinks?: { name: string; url: string; icon?: string; openInNewTab?: boolean }[] }) {
   if (!sections || !Array.isArray(sections)) return null;
 
   const whoWeAreSection = sections.find((section: any) =>
@@ -625,7 +626,7 @@ export default function PageSectionsRenderer({ sections, pageData, initialPackag
         }
 
         if (sec.type === 'Video Grid') {
-          return <VideoGridSection key={sec.id || idx} data={sec.data || {}} />;
+          return <VideoGridSection key={sec.id || idx} data={sec.data || {}} initialVideoLibrary={initialVideoLibrary} />;
         }
 
         if (sec.type === 'Featured Travel Experiences') {

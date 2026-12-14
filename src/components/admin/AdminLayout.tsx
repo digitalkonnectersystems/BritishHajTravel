@@ -36,6 +36,7 @@ import {
   Building2,
   Menu,
   X,
+  Video,
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -111,6 +112,11 @@ const navItems = [
     label: 'Media Library',
     href: '/admin/media',
     icon: <Images className="w-4 h-4" />,
+  },
+  {
+    label: 'Videos',
+    href: '/admin/videos',
+    icon: <Video className="w-4 h-4" />,
   },
   {
     label: 'Forms Enquiries',

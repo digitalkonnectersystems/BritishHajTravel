@@ -1,12 +1,15 @@
 "use client";
 
 import { Play } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { getPublicVideoLibrary } from '@/actions/videoLibraryActions';
+import type { VideoGridReference, VideoLibraryItem } from '@/lib/videoLibrary';
+import { videoReferenceKey, videoReferenceUrl } from '@/lib/videoLibrary';
 
 type VideoGridData = {
   title?: string;
   subheading?: string;
-  videos?: Array<string | { url?: string }>;
+  videos?: VideoGridReference[];
 };
 
 function getYouTubeVideoId(value: string) {
@@ -32,12 +35,38 @@ function getYouTubeVideoId(value: string) {
   }
 }
 
-export default function VideoGridSection({ data }: { data?: VideoGridData }) {
+export default function VideoGridSection({ data, initialVideoLibrary }: { data?: VideoGridData; initialVideoLibrary?: VideoLibraryItem[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const videos = (Array.isArray(data?.videos) ? data.videos : [])
-    .map((video) => typeof video === 'string' ? video.trim() : video?.url?.trim() || '')
-    .map((url) => ({ url, videoId: getYouTubeVideoId(url) }))
-    .filter((video): video is { url: string; videoId: string } => Boolean(video.videoId));
+  const [library, setLibrary] = useState<VideoLibraryItem[]>(initialVideoLibrary || []);
+
+  useEffect(() => {
+    if (initialVideoLibrary) return;
+    let mounted = true;
+    getPublicVideoLibrary().then(items => {
+      if (mounted) setLibrary(items);
+    }).catch(error => console.error('Could not load the global video library:', error));
+    return () => { mounted = false; };
+  }, [initialVideoLibrary]);
+
+  const videos = useMemo(() => {
+    const byKey = new Map(library.map(item => [item.libraryKey, item]));
+    const byLegacyUrl = new Map(library.filter(item => item.legacySourceUrl).map(item => [item.legacySourceUrl, item]));
+    return (Array.isArray(data?.videos) ? data.videos : [])
+      .map((reference) => {
+        const rawUrl = videoReferenceUrl(reference);
+        const managed = byKey.get(videoReferenceKey(reference)) || byLegacyUrl.get(rawUrl);
+        const url = managed?.sourceUrl || rawUrl;
+        const videoId = getYouTubeVideoId(url);
+        return {
+          key: managed?.libraryKey || videoReferenceKey(reference) || url,
+          url,
+          videoId,
+          title: managed?.title || (typeof reference === 'object' ? reference.title : '') || '',
+          posterUrl: managed?.posterUrl || (typeof reference === 'object' ? reference.posterUrl : '') || '',
+        };
+      })
+      .filter((video): video is typeof video & { videoId: string } => Boolean(video.videoId));
+  }, [data?.videos, library]);
 
   if (!videos.length) return null;
 
@@ -60,14 +89,14 @@ export default function VideoGridSection({ data }: { data?: VideoGridData }) {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-5">
           {videos.map((video, index) => (
             <div
-              key={`${video.url}-${index}`}
+              key={`${video.key}-${index}`}
               className="overflow-hidden rounded-2xl border-t-4 border-red bg-white shadow-lg shadow-slate-900/10"
             >
               {activeIndex === index ? (
                 <iframe
                   className="aspect-[4/5] w-full bg-slate-950"
                   src={`https://www.youtube-nocookie.com/embed/${video.videoId}?autoplay=1&rel=0`}
-                  title={`YouTube video ${index + 1}`}
+                  title={video.title || `YouTube video ${index + 1}`}
                   loading="lazy"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
@@ -76,9 +105,9 @@ export default function VideoGridSection({ data }: { data?: VideoGridData }) {
                 <button
                   type="button"
                   onClick={() => setActiveIndex(index)}
-                  aria-label={`Play video ${index + 1}`}
+                  aria-label={`Play ${video.title || `video ${index + 1}`}`}
                   className="group relative block aspect-[4/5] w-full bg-slate-950 bg-cover bg-center"
-                  style={{ backgroundImage: `url(https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg)` }}
+                  style={{ backgroundImage: `url(${video.posterUrl || `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`})` }}
                 >
                   <span className="absolute inset-0 bg-black/10 transition-colors group-hover:bg-black/25" />
                   <span className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white/90 bg-black/35 text-white shadow-lg transition-transform group-hover:scale-110">

@@ -42,6 +42,7 @@ import SeoSettingsForm, { SeoSettings } from '@/components/admin/SeoSettingsForm
 
 import ImageUploadWidget from '@/components/admin/ImageUploadWidget';
 import VideoUploadWidget from '@/components/admin/VideoUploadWidget';
+import VideoLibraryPicker from '@/components/admin/VideoLibraryPicker';
 import { PILGRIMAGE_OFFERS_DEFAULTS } from '@/components/PilgrimageOffersSection';
 import HomepageSideBannerFields, { DEFAULT_HOMEPAGE_SIDE_BANNERS, readHomepageSideBanners } from '@/components/admin/HomepageSideBannerFields';
 import { DEFAULT_FEATURED_TRAVEL_SECTION } from '@/lib/featuredTravelExperiences';
@@ -5312,7 +5313,7 @@ function PageBuilderContent() {
                               <div className="mt-1 space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
                                 <div>
                                   <h4 className="m-0 text-xs font-extrabold uppercase text-primary">Video Grid</h4>
-                                  <p className="mb-0 mt-1 text-[11px] text-slate-500">Add YouTube watch, share, Shorts, or live links. Only the videos appear in the cards.</p>
+                                  <p className="mb-0 mt-1 text-[11px] text-slate-500">Choose videos from the global library. Edit a video once from the Videos sidebar menu to update it on every page.</p>
                                 </div>
                                 <div className="grid gap-3 md:grid-cols-2">
                                   <label className="block text-xs font-semibold text-slate-700">
@@ -5337,36 +5338,11 @@ function PageBuilderContent() {
                                   </label>
                                 </div>
                                 <div className="space-y-2 border-t border-slate-100 pt-3">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[11px] font-extrabold uppercase text-primary">YouTube Videos</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => updateSectionData(sec.id, 'videos', [...(Array.isArray(sec.data?.videos) ? sec.data.videos : []), ''])}
-                                      className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-bold text-white"
-                                    >
-                                      + Add Video
-                                    </button>
-                                  </div>
-                                  {(Array.isArray(sec.data?.videos) ? sec.data.videos : []).map((video: any, videoIndex: number, videos: any[]) => (
-                                    <div key={videoIndex} className="flex items-center gap-2">
-                                      <input
-                                        type="url"
-                                        value={typeof video === 'string' ? video : video?.url || ''}
-                                        onChange={(e) => updateSectionData(sec.id, 'videos', videos.map((entry, index) => index === videoIndex ? (typeof entry === 'string' ? e.target.value : { ...entry, url: e.target.value }) : entry))}
-                                        placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                                        className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => updateSectionData(sec.id, 'videos', videos.filter((_: any, index: number) => index !== videoIndex))}
-                                        aria-label={`Remove video ${videoIndex + 1}`}
-                                        title="Remove video"
-                                        className="rounded-md bg-red-50 p-2 text-red-700"
-                                      >
-                                        <Trash2 className="h-4 w-4" />
-                                      </button>
-                                    </div>
-                                  ))}
+                                  <span className="text-[11px] font-extrabold uppercase text-primary">Global Videos</span>
+                                  <VideoLibraryPicker
+                                    value={Array.isArray(sec.data?.videos) ? sec.data.videos : []}
+                                    onChange={(videos) => updateSectionData(sec.id, 'videos', videos)}
+                                  />
                                 </div>
                               </div>
                             )}
