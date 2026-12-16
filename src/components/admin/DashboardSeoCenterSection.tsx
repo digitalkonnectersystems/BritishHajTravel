@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Sparkles,
@@ -33,6 +34,7 @@ function MetricWave({ value, label }: { value: number; label: string }) {
 }
 
 export default function DashboardSeoCenterSection({ pages, audit = [] }: DashboardSeoCenterSectionProps) {
+  const router = useRouter();
   const [selectedSeoPage, setSelectedSeoPage] = useState<any>(null);
   const [seoModalOpen, setSeoModalOpen] = useState(false);
 
@@ -47,6 +49,7 @@ export default function DashboardSeoCenterSection({ pages, audit = [] }: Dashboa
   const heroAltCoverage = ratio(item => !!item.seoData?.heroAlt);
   const socialCoverage = ratio(item => !!item.metadata.ogTitle && !!item.metadata.ogImage);
   const schemaCoverage = ratio(item => !!item.seoData?.schemaType || !!item.seoData?.jsonLdPayload);
+  const aeoCoverage = ratio(item => Boolean(item.seoData?.aeoFaqs || (Array.isArray(item.seoData?.faqs) && item.seoData.faqs.length > 0)));
   const auditedPages = audit.filter(item => item.entityType === 'page');
   // No historical SEO snapshots exist in the supplied database. Show only current measured score.
   const actionItemCount = audit.reduce((sum, item) => sum + item.issues.filter(issue => issue.severity !== 'info').length, 0);
@@ -80,7 +83,7 @@ export default function DashboardSeoCenterSection({ pages, audit = [] }: Dashboa
       score: audited?.score ?? score,
       actionItems: audited ? (measuredIssues.length ? measuredIssues : ['✓ No configured SEO audit issues']) : actionItems,
     };
-  }).slice(0, 6);
+  }).sort((a, b) => a.score - b.score).slice(0, 6);
 
   return (
     <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
@@ -181,10 +184,10 @@ export default function DashboardSeoCenterSection({ pages, audit = [] }: Dashboa
 
             <div>
               <div className="flex justify-between text-[11px] font-bold text-slate-700 mb-1">
-                <span>Voice / Answer Engine verification</span>
-                <span className="text-slate-900 font-mono">Not measured</span>
+                <span>AEO / FAQ configuration</span>
+                <span className="text-slate-900 font-mono">{aeoCoverage}%</span>
               </div>
-              <MetricWave value={0} label="Voice verification" />
+              <MetricWave value={aeoCoverage} label="AEO / FAQ configuration" />
             </div>
 
             <div>
@@ -317,6 +320,7 @@ export default function DashboardSeoCenterSection({ pages, audit = [] }: Dashboa
           setSelectedSeoPage(null);
         }}
         pageData={selectedSeoPage}
+        onSaveSuccess={() => router.refresh()}
       />
     </div>
   );

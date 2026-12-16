@@ -81,6 +81,8 @@ export default function SeoAuditClient({ initialReport }: { initialReport: SeoAu
           <option value="package">Packages</option>
           <option value="blog">Blogs</option>
           <option value="destination">Destinations</option>
+          <option value="visa">Visa Services</option>
+          <option value="visa_processing">Visa Processing</option>
         </select>
         <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
           <option value="all">All audit states</option>

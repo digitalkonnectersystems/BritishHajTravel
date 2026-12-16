@@ -2030,6 +2030,7 @@ export async function saveSeoIntelligenceSettingsAction(settings: any) {
 // -------------------------------------------------------------
 
 export interface SeoGenerationContext {
+  entityType?: 'page' | 'package' | 'blog' | 'visa' | 'destination' | 'visa_processing';
   pageTitle: string;
   pageSlug: string;
   metaDescription?: string;
@@ -2037,6 +2038,24 @@ export interface SeoGenerationContext {
   ogImageUrl?: string;
   schemaType?: string;
   canonicalUrl?: string;
+  packageDetails?: {
+    startingPrice?: string;
+    currency?: string;
+    durationDays?: number;
+    makkahHotel?: string;
+    madinahHotel?: string;
+    shortDescription?: string;
+  };
+  blogDetails?: {
+    excerpt?: string;
+    author?: string;
+    publishedAt?: string;
+  };
+  visaDetails?: {
+    price?: string;
+    processingTime?: string;
+    serviceType?: string;
+  };
   existingContent?: Record<string, string>;
   siteContext: {
     brandName: string;
@@ -2089,13 +2108,14 @@ function buildSectionPrompt(section: string, context: SeoGenerationContext): { p
   let maxTokens = 300;
 
   if (section === 'traditional') {
-    maxTokens = 200;
-    task = `Generate an optimal SEO Meta Title and Meta Description for this page.
+    maxTokens = 250;
+    task = `Generate an optimal SEO Meta Title, Meta Description, and Meta Keywords array (5-8 target search phrases) for this page.
 RULES:
 1. Meta Title: primary keyword first, brand suffix (${siteContext.brandName}) only if it fits in 60 characters total. Hard limit: MAXIMUM 60 CHARACTERS.
 2. Meta Description: active voice with a clear call-to-action, highlighting 1-2 concrete differentiators (${siteContext.industry}). Hard limit: MAXIMUM 160 CHARACTERS.
-3. Self-check length: title <= 60 chars, description <= 160 chars. Drop non-essential words if needed, never truncate mid-word.`;
-    outputSchema = `{\n  "metaTitle": "string <= 60 chars",\n  "metaDescription": "string <= 160 chars"\n}`;
+3. Meta Keywords: array of 5-8 highly relevant target search phrases (e.g. ["Umrah Packages UK", "Hajj Packages", "Saudi Visa UK", "5-Star Hotels Makkah"]).
+4. Self-check length: title <= 60 chars, description <= 160 chars. Drop non-essential words if needed, never truncate mid-word.`;
+    outputSchema = `{\n  "metaTitle": "string <= 60 chars",\n  "metaDescription": "string <= 160 chars",\n  "metaKeywords": ["keyword 1", "keyword 2", "keyword 3", "keyword 4", "keyword 5"]\n}`;
   } else if (section === 'alt') {
     maxTokens = 200;
     task = `Generate concise, accessibility-first and SEO-friendly Alt Text for the featured hero image and OpenGraph social card.
@@ -2169,7 +2189,15 @@ function getLocalTemplateFallback(section: string, context: SeoGenerationContext
       `Explore official ${title} packages by ${siteContext.brandName}. Verified visas, luxury hotel bookings & 24/7 customer support.`,
       160
     );
-    return { metaTitle, metaDescription };
+    const metaKeywords = [
+      title,
+      'Umrah Packages UK',
+      'Hajj Packages',
+      'Saudi Visa UK',
+      'UK Travel Agency',
+      siteContext.brandName,
+    ];
+    return { metaTitle, metaDescription, metaKeywords };
   }
 
   if (section === 'alt') {
@@ -2259,11 +2287,18 @@ export async function generateSeoSectionAction(
 
           // Section-specific validation & normalization
           if (section === 'traditional') {
+            const rawKws = parsed.metaKeywords || parsed.keywords;
+            const parsedKws = Array.isArray(rawKws)
+              ? rawKws.map((k: any) => String(k || '').trim()).filter(Boolean)
+              : typeof rawKws === 'string'
+                ? rawKws.split(',').map((k: string) => k.trim()).filter(Boolean)
+                : [];
             return {
               success: true,
               data: {
                 metaTitle: cleanAndTruncate(parsed.metaTitle || context.pageTitle, 60),
                 metaDescription: cleanAndTruncate(parsed.metaDescription || '', 160),
+                metaKeywords: parsedKws,
               },
             };
           }

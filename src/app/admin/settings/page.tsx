@@ -792,7 +792,7 @@ export default function AdminSettingsPage() {
       const res = await fetch('/api/sitemap/generate', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
-        const nowStr = new Date().toLocaleString('en-CA', {
+        const nowStr = new Date().toLocaleString('en-GB', {
           year: 'numeric',
           month: 'short',
           day: 'numeric',

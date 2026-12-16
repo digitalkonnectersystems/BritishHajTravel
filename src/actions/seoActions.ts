@@ -17,6 +17,7 @@ import { writeBackendLog, databaseErrorCode } from '@/lib/backendLogger';
 import {
   buildEntityMetadata,
   metadataSnapshot,
+  normalizeCanonicalUrlInput,
   parseSeoSettings,
   validateCanonicalOverride,
   toAbsoluteUrl,
@@ -153,6 +154,9 @@ export async function saveEntitySeoAction(entityType: SeoEntityType, rawId: numb
       ...parseSeoSettings(seoData),
       updatedAt: new Date().toISOString(),
     };
+    if (cleanSeo.canonicalUrl) {
+      cleanSeo.canonicalUrl = normalizeCanonicalUrlInput(cleanSeo.canonicalUrl);
+    }
     const seoError = validateSeoText(cleanSeo) || validateCanonicalOverride(cleanSeo.canonicalUrl);
     if (seoError) return { success: false, error: seoError };
 
@@ -422,6 +426,8 @@ export async function getSeoAuditReportAction(): Promise<SeoAuditItem[]> {
   const appendDuplicateIssue = (field: 'title' | 'description' | 'canonical', code: string, label: string) => {
     const groups = new Map<string, SeoAuditItem[]>();
     for (const item of items) {
+      // All visa cards share the /saudi-visa landing page by design.
+      if (field === 'canonical' && item.entityType === 'visa') continue;
       const value = item.metadata[field].trim().toLowerCase();
       if (!value) continue;
       const group = groups.get(value) || [];
@@ -443,4 +449,294 @@ export async function getSeoAuditReportAction(): Promise<SeoAuditItem[]> {
   appendDuplicateIssue('canonical', 'duplicate_canonical', 'Canonical URL');
 
   return items.sort((a, b) => a.score - b.score || a.route.localeCompare(b.route));
+}
+
+function stripHtmlTags(input: unknown): string {
+  return String(input || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function collectTextFromSections(rawSections: unknown): { text: string; existingFaqs: Array<{ question: string; answer: string }> } {
+  let sections: any[] = [];
+  if (Array.isArray(rawSections)) sections = rawSections;
+  else if (typeof rawSections === 'string' && rawSections.trim()) {
+    try {
+      const parsed = JSON.parse(rawSections);
+      if (Array.isArray(parsed)) sections = parsed;
+    } catch {}
+  }
+
+  const textParts: string[] = [];
+  const existingFaqs: Array<{ question: string; answer: string }> = [];
+
+  const visit = (node: any) => {
+    if (!node) return;
+    if (typeof node === 'string') {
+      const clean = stripHtmlTags(node);
+      if (clean && !clean.startsWith('/') && !clean.startsWith('http')) textParts.push(clean);
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (typeof node === 'object') {
+      if (String(node.type || '').toUpperCase() === 'FAQ' && Array.isArray(node.data?.items)) {
+        for (const item of node.data.items) {
+          const q = stripHtmlTags(item?.question);
+          const a = stripHtmlTags(item?.answer);
+          if (q && a) existingFaqs.push({ question: q, answer: a });
+        }
+      }
+      for (const [k, v] of Object.entries(node)) {
+        if (['id', 'image', 'bgImage', 'posterUrl', 'videoUrl', 'logo', 'flagImage', 'icon'].includes(k)) continue;
+        visit(v);
+      }
+    }
+  };
+
+  visit(sections);
+  return { text: textParts.join(' '), existingFaqs };
+}
+
+async function loadEntityContentForSeo(entityType: SeoEntityType, rawId: number | string) {
+  const id = toNumberId(rawId);
+  let title = '';
+  let slug = '/';
+  let bodyText = '';
+  let existingFaqs: Array<{ question: string; answer: string }> = [];
+  let extraContext: Record<string, any> = {};
+
+  if (entityType === 'page') {
+    const [row] = await db.select().from(sitePages).where(eq(sitePages.id, id)).limit(1);
+    if (!row) throw new Error('Page not found.');
+    title = row.title;
+    slug = row.slug || '/';
+    const sec = collectTextFromSections(row.sections);
+    existingFaqs = sec.existingFaqs;
+    bodyText = [stripHtmlTags(row.bannerTitle), stripHtmlTags(row.bannerDescription), stripHtmlTags(row.richText), sec.text].filter(Boolean).join(' ');
+  } else if (entityType === 'package') {
+    const [row] = await db.select().from(packages).where(eq(packages.id, id)).limit(1);
+    if (!row) throw new Error('Package not found.');
+    title = row.title;
+    slug = `/package/${row.slug}`;
+    const detail = parseSeoSettings(row.detailPageData);
+    const card = parseSeoSettings(row.cardData);
+    if (Array.isArray(detail.faqs)) {
+      existingFaqs = detail.faqs
+        .map((f: any) => ({ question: stripHtmlTags(f?.question), answer: stripHtmlTags(f?.answer) }))
+        .filter((f: any) => f.question && f.answer);
+    }
+    bodyText = [
+      row.shortDescription, row.fullDescription, row.inclusions, row.destination, row.departureCity,
+      stripHtmlTags(detail.importantBooking), JSON.stringify(detail.overview || ''), JSON.stringify(card.includes || ''),
+    ].map(stripHtmlTags).filter(Boolean).join(' ');
+    extraContext = { startingPrice: row.startingPrice, currency: row.currency || '£', durationDays: row.durationDays, type: row.type };
+  } else if (entityType === 'blog') {
+    const [row] = await db.select().from(blogPosts).where(eq(blogPosts.id, id)).limit(1);
+    if (!row) throw new Error('Blog post not found.');
+    title = row.title;
+    slug = `/${row.slug || ''}`;
+    const sec = collectTextFromSections(row.sections);
+    const blogFaqsRaw: any = row.faqs;
+    const blogFaqItems = Array.isArray(blogFaqsRaw) ? blogFaqsRaw : Array.isArray(blogFaqsRaw?.items) ? blogFaqsRaw.items : [];
+    const fromBlogCol = blogFaqItems
+      .map((f: any) => ({ question: stripHtmlTags(f?.question), answer: stripHtmlTags(f?.answer) }))
+      .filter((f: any) => f.question && f.answer);
+    existingFaqs = fromBlogCol.length > 0 ? fromBlogCol : sec.existingFaqs;
+    bodyText = [stripHtmlTags(row.excerpt), stripHtmlTags(row.content), sec.text].filter(Boolean).join(' ');
+  } else if (entityType === 'visa') {
+    const [row] = await db.select().from(visaServices).where(eq(visaServices.id, id)).limit(1);
+    if (!row) throw new Error('Visa service not found.');
+    title = row.title;
+    slug = '/saudi-visa';
+    bodyText = [stripHtmlTags(row.shortDescription), stripHtmlTags(row.fullDescription), stripHtmlTags(row.requirements)].filter(Boolean).join(' ');
+    extraContext = { processingTime: row.processingTime };
+  } else if (entityType === 'destination') {
+    const [row] = await db.select().from(destinations).where(eq(destinations.id, id)).limit(1);
+    if (!row) throw new Error('Destination not found.');
+    title = row.title;
+    slug = `/destinations/${row.slug}`;
+    bodyText = [stripHtmlTags(row.description), stripHtmlTags(row.sectionTitle)].filter(Boolean).join(' ');
+  } else if (entityType === 'visa_processing') {
+    const [row] = await db.select().from(visaProcessing).where(eq(visaProcessing.id, id)).limit(1);
+    if (!row) throw new Error('Visa processing page not found.');
+    title = row.title;
+    slug = `/visa-processing/${String(row.slug || '').replace(/^\/+/, '')}`;
+    const sec = collectTextFromSections(row.sections);
+    existingFaqs = sec.existingFaqs;
+    bodyText = [stripHtmlTags(row.bannerTitle), stripHtmlTags(row.bannerDescription), stripHtmlTags(row.richText), sec.text].filter(Boolean).join(' ');
+  }
+
+  return { title, slug, bodyText: bodyText.slice(0, 6000), existingFaqs, extraContext };
+}
+
+export async function extractEntityKeywordsAction(entityType: SeoEntityType, rawId: number | string) {
+  await requireAdminSession();
+  const { title, slug, bodyText } = await loadEntityContentForSeo(entityType, rawId);
+  const apiKey = process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
+
+  if (apiKey && bodyText) {
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-haiku-20241022',
+          max_tokens: 220,
+          temperature: 0.3,
+          messages: [{
+            role: 'user',
+            content: `Analyze this webpage content and extract 6 to 10 high-intent SEO keywords/keyphrases.\nReturn ONLY a raw JSON array of strings.\nPAGE TITLE: ${title}\nROUTE: ${slug}\nCONTENT:\n${bodyText.slice(0, 3500)}`,
+          }],
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const raw = String(data?.content?.[0]?.text || '').replace(/^```(?:json)?|```$/gi, '').trim();
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return {
+            success: true,
+            keywords: Array.from(new Set(parsed.map((k: any) => String(k || '').trim()).filter(Boolean))).slice(0, 10),
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('extractEntityKeywordsAction AI fallback:', err);
+    }
+  }
+
+  // Deterministic keyword extraction from actual page content
+  const stopwords = new Set([
+    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'you', 'are', 'our', 'all', 'can', 'will',
+    'have', 'has', 'not', 'but', 'they', 'their', 'about', 'more', 'into', 'when', 'what', 'how', 'who',
+    'which', 'where', 'also', 'been', 'being', 'through', 'each', 'make', 'made', 'most', 'very', 'just',
+    'over', 'such', 'than', 'then', 'them', 'these', 'those', 'only', 'other', 'some', 'well', 'available',
+    'details', 'page', 'click', 'here', 'new', 'clear', 'guidance', 'support', 'process',
+  ]);
+
+  const words = `${title} ${bodyText}`
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !stopwords.has(w) && !/^\d+$/.test(w));
+
+  const bigramCounts = new Map<string, number>();
+  for (let i = 0; i < words.length - 1; i++) {
+    const pair = `${words[i]} ${words[i + 1]}`;
+    bigramCounts.set(pair, (bigramCounts.get(pair) || 0) + 1);
+  }
+
+  const topBigrams = Array.from(bigramCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 7)
+    .map(([phrase]) => phrase.replace(/\b\w/g, (c) => c.toUpperCase()));
+
+  const keywords = Array.from(new Set([title.trim(), ...topBigrams, 'British Hajj Travel UK'].filter(Boolean))).slice(0, 8);
+  return { success: true, keywords, usedFallback: true };
+}
+
+export async function generateOrFetchEntityFaqsAction(entityType: SeoEntityType, rawId: number | string) {
+  await requireAdminSession();
+  const { title, slug, bodyText, existingFaqs, extraContext } = await loadEntityContentForSeo(entityType, rawId);
+
+  if (existingFaqs.length > 0) {
+    const formattedFaqs = existingFaqs.map((f) => `Q: ${f.question}\nA: ${f.answer}`).join('\n\n');
+    return {
+      success: true,
+      source: 'existing' as const,
+      faqs: existingFaqs,
+      formattedFaqs,
+    };
+  }
+
+  const apiKey = process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY;
+  if (apiKey && bodyText) {
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-haiku-20241022',
+          max_tokens: 700,
+          temperature: 0.4,
+          messages: [{
+            role: 'user',
+            content: `Generate at least 5 Answer Engine Optimization (AEO) FAQ pairs based strictly on this page's actual content.\nReturn ONLY raw JSON: { "faqs": [{ "question": "...", "answer": "..." }] }\nEach answer should be 30-55 words, factual, and directly answer the question.\nPAGE TITLE: ${title}\nROUTE: ${slug}\nCONTENT:\n${bodyText.slice(0, 4000)}`,
+          }],
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const raw = String(data?.content?.[0]?.text || '').replace(/^```(?:json)?|```$/gi, '').trim();
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed?.faqs) ? parsed.faqs : Array.isArray(parsed) ? parsed : [];
+        const cleanList = list
+          .map((f: any) => ({ question: stripHtmlTags(f?.question), answer: stripHtmlTags(f?.answer) }))
+          .filter((f: any) => f.question && f.answer);
+        if (cleanList.length >= 5) {
+          return {
+            success: true,
+            source: 'generated' as const,
+            faqs: cleanList,
+            formattedFaqs: cleanList.map((f: any) => `Q: ${f.question}\nA: ${f.answer}`).join('\n\n'),
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('generateOrFetchEntityFaqsAction AI fallback:', err);
+    }
+  }
+
+  // Content-aware fallback generating at least 5 FAQs from the page's real content
+  const snippet = bodyText.slice(0, 220).trim();
+  const priceAnswer = extraContext.startingPrice
+    ? `Prices for ${title} start from ${extraContext.currency || '£'}${extraContext.startingPrice} per person depending on room occupancy and travel dates. Contact British Hajj Travel UK for an exact quotation.`
+    : `Pricing for ${title} depends on your preferred travel dates, departure airport, and accommodation options. Contact British Hajj Travel UK for a transparent, itemized quote.`;
+
+  const fallbackFaqs = [
+    {
+      question: `What does ${title} at British Hajj Travel UK cover?`,
+      answer: snippet ? `${snippet}${bodyText.length > 220 ? '...' : ''}` : `${title} provides dedicated UK pilgrimage and travel arrangements, verified documentation support, and customer guidance from British Hajj Travel UK.`,
+    },
+    {
+      question: `How much does ${title} cost?`,
+      answer: priceAnswer,
+    },
+    {
+      question: `How can UK travellers book or enquire about ${title}?`,
+      answer: `You can submit an online enquiry directly on the ${title} page (${slug}), request a callback from our UK advisors, or contact our Preston office for tailored assistance.`,
+    },
+    {
+      question: `What documents are required for ${title}?`,
+      answer: extraContext.processingTime
+        ? `Applicants typically need a valid passport with at least 6 months validity, passport photos, and UK residency proof. Standard processing takes ${extraContext.processingTime}.`
+        : `UK travellers need a valid passport with at least 6 months validity, recent passport-sized photographs, and any required Saudi visa or vaccination records.`,
+    },
+    {
+      question: `Why choose British Hajj Travel UK for ${title}?`,
+      answer: `Established in the UK since 2001, British Hajj Travel UK offers over 25 years of experience, transparent booking support, and dedicated assistance throughout your journey.`,
+    },
+  ];
+
+  return {
+    success: true,
+    source: 'generated' as const,
+    usedFallback: true,
+    faqs: fallbackFaqs,
+    formattedFaqs: fallbackFaqs.map((f) => `Q: ${f.question}\nA: ${f.answer}`).join('\n\n'),
+  };
 }

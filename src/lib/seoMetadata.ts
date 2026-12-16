@@ -10,11 +10,26 @@ const DEFAULT_OG_IMAGE = '/img/logo.png';
 
 export function parseSeoSettings(value: unknown): Record<string, any> {
   if (!value) return {};
-  if (typeof value === 'object' && !Array.isArray(value)) return value as Record<string, any>;
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    const obj = value as Record<string, any>;
+    // Recover from corrupted character-indexed objects like {"0":"{","1":"\"",...}
+    if ('0' in obj && '1' in obj && obj['0'] === '{') {
+      const joined = Object.keys(obj)
+        .filter((k) => /^\d+$/.test(k))
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => obj[k])
+        .join('');
+      return parseSeoSettings(joined);
+    }
+    return obj;
+  }
   if (typeof value !== 'string') return {};
   try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    let parsed: unknown = JSON.parse(value);
+    if (typeof parsed === 'string') {
+      parsed = JSON.parse(parsed);
+    }
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, any>) : {};
   } catch {
     return {};
   }
@@ -35,17 +50,37 @@ export function normalizeRoutePath(pathname: string): string {
 const OWNED_CANONICAL_HOSTS = new Set([
   'britishhajtravel.com', 'www.britishhajtravel.com', 'new.britishhajtravel.com',
 ]);
-/** A canonical may point to another page on this site, but never to a different domain. */
+
+/** Trim and normalize canonical URL input without forcing a hardcoded domain. */
+export function normalizeCanonicalUrlInput(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) return '';
+  if (raw.startsWith('/')) return raw;
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    if (!isLocal && parsed.protocol === 'http:') {
+      parsed.protocol = 'https:';
+    }
+    return parsed.toString().replace(/\/+$/, '') || raw;
+  } catch {
+    return raw;
+  }
+}
+
+/** A canonical may point to an internal path, the current local/live origin, or a valid HTTP(S) URL without credentials. */
 export function validateCanonicalOverride(value: unknown): string | null {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) return null;
   if (raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\') && !/[\r\n]/.test(raw)) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol === 'https:' && OWNED_CANONICAL_HOSTS.has(url.hostname.toLowerCase()) && !url.username && !url.password)
+    if ((url.protocol === 'https:' || url.protocol === 'http:') && url.hostname && !url.username && !url.password) {
       return null;
+    }
   } catch { /* Invalid or non-URL input */ }
-  return 'Canonical must be an internal path or a URL on britishhajtravel.com / new.britishhajtravel.com.';
+  return 'Canonical must be a valid internal path (e.g. /flights) or a full HTTP(S) URL.';
 }
 
 export function toCanonicalUrl(value: unknown, fallbackPath = '/'): string {

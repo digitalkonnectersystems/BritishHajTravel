@@ -11,7 +11,11 @@ const cmsParams = Promise.resolve({ slug: ['flights'] });
 
 export async function generateMetadata(): Promise<Metadata> {
   const metadata = await generateCmsMetadata({ params: cmsParams });
-  const canonical = toCanonicalUrl(null, '/flights');
+  const rawCanonical = metadata.alternates?.canonical;
+  const canonical =
+    typeof rawCanonical === 'string' || rawCanonical instanceof URL
+      ? rawCanonical
+      : toCanonicalUrl(null, '/flights');
 
   return {
     ...metadata,
