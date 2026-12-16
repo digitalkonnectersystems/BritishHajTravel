@@ -325,9 +325,17 @@ export default function SeoCenterModal({
   };
 
   const handleKeywordKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') {
+    if (e.key === 'Enter') {
       e.preventDefault();
       handleAddKeyword();
+    } else if (e.key === ' ') {
+      const trimmed = keywordInput.trim();
+      if (trimmed && !trimmed.endsWith(',')) {
+        e.preventDefault();
+        setKeywordInput(`${trimmed}, `);
+      } else if (!trimmed) {
+        e.preventDefault();
+      }
     } else if (e.key === 'Backspace' && !keywordInput && metaKeywords.length > 0) {
       handleRemoveKeyword(metaKeywords.length - 1);
     }
@@ -1896,8 +1904,8 @@ export default function SeoCenterModal({
                     )}
 
                     <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
-                      <span>Press <strong>Enter</strong> or <strong>comma (,)</strong> to add multiple tags. Click <strong>×</strong> to cross/remove.</span>
-                      <span className="font-mono">{metaKeywords.length} tags defined</span>
+                      <span>Press <strong className="text-primary">Space</strong> to insert a comma, then press <strong className="text-primary">Enter</strong> or click <strong className="text-primary">+ Add</strong> to add separate tags. Click <strong className="text-red-600 text-md">×</strong> to remove.</span>
+                      <span className="font-semibold">{metaKeywords.length} tags defined</span>
                     </div>
                   </div>
                 </div>
