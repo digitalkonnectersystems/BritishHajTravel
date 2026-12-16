@@ -538,9 +538,11 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                     {activeSocialLinks.length > 0 ? (
                       <nav aria-label="Follow us on social media" className="mb-4 flex flex-wrap items-center justify-center gap-2.5">
                         {activeSocialLinks.map((item, index) => {
-                          const socialKey = item.name.toLowerCase().split(/[\s(]/)[0];
+                          const socialKey = item.name.trim().toLowerCase().split(/[\s(]/)[0];
                           const iconName = fallbackSocialIconClass[socialKey];
                           const brandColor = socialBrandColors[socialKey] || "#0B1672";
+                          const isWhatsAppCommunity = socialKey === "whatsapp" && /\bcommunity\b/i.test(item.name);
+                          const useUploadedIcon = item.icon && (!iconName || isWhatsAppCommunity);
                           return (
                             <a
                               key={`${item.name}-${index}`}
@@ -552,7 +554,7 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                               className="flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white shadow-[0_5px_18px_rgba(2,12,27,0.15)] transition-transform hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                               style={{ color: brandColor }}
                             >
-                              {item.icon ? (
+                              {useUploadedIcon ? (
                                 <img src={item.icon} alt="" aria-hidden="true" className="h-5 w-5 object-contain" loading="lazy" />
                               ) : iconName ? (
                                 <i className={`fa-brands ${iconName} text-lg`} aria-hidden="true" />
