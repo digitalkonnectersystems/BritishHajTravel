@@ -552,10 +552,10 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                               className="flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white shadow-[0_5px_18px_rgba(2,12,27,0.15)] transition-transform hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                               style={{ color: brandColor }}
                             >
-                              {iconName ? (
-                                <i className={`fa-brands ${iconName} text-lg`} aria-hidden="true" />
-                              ) : item.icon ? (
+                              {item.icon ? (
                                 <img src={item.icon} alt="" aria-hidden="true" className="h-5 w-5 object-contain" loading="lazy" />
+                              ) : iconName ? (
+                                <i className={`fa-brands ${iconName} text-lg`} aria-hidden="true" />
                               ) : (
                                 <span aria-hidden="true" className="text-sm font-bold">{item.name.charAt(0)}</span>
                               )}
