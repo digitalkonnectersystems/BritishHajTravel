@@ -261,7 +261,7 @@ export default function AdminPagesListPage() {
                           });
                           setSeoModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-50 text-primary border border-emerald-300 text-[11px] font-extrabold hover:bg-primary hover:text-white transition-all cursor-pointer shadow-xs"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-50 text-primary border border-emerald-300 hover:border-none text-[11px] font-extrabold hover:bg-primary hover:text-white transition-all cursor-pointer shadow-xs"
                       >
                         <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                         <Sliders className="w-3 h-3" />
