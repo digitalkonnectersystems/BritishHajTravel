@@ -66,7 +66,7 @@ export default function VideoGridSection({ data, initialVideoLibrary }: { data?:
         };
       })
       .filter((video): video is typeof video & { videoId: string } => Boolean(video.videoId));
-  }, [data?.videos, library]);
+  }, [data, library]);
 
   if (!videos.length) return null;
 
@@ -90,11 +90,11 @@ export default function VideoGridSection({ data, initialVideoLibrary }: { data?:
           {videos.map((video, index) => (
             <div
               key={`${video.key}-${index}`}
-              className="overflow-hidden rounded-2xl border-t-4 border-red bg-white shadow-lg shadow-slate-900/10"
+              className="overflow-hidden rounded-2xl bg-white shadow-lg shadow-slate-900/10"
             >
               {activeIndex === index ? (
                 <iframe
-                  className="aspect-[4/5] w-full bg-slate-950"
+                  className="aspect-[9/16] w-full bg-slate-950"
                   src={`https://www.youtube-nocookie.com/embed/${video.videoId}?autoplay=1&rel=0`}
                   title={video.title || `YouTube video ${index + 1}`}
                   loading="lazy"
@@ -106,7 +106,7 @@ export default function VideoGridSection({ data, initialVideoLibrary }: { data?:
                   type="button"
                   onClick={() => setActiveIndex(index)}
                   aria-label={`Play ${video.title || `video ${index + 1}`}`}
-                  className="group relative block aspect-[4/5] w-full bg-slate-950 bg-cover bg-center"
+                  className="group relative block aspect-[9/16] w-full bg-slate-950 bg-cover bg-center"
                   style={{ backgroundImage: `url(${video.posterUrl || `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`})` }}
                 >
                   <span className="absolute inset-0 bg-black/10 transition-colors group-hover:bg-black/25" />
