@@ -1831,6 +1831,62 @@ export default function AdminSettingsPage() {
                 </div>
               </div>
 
+              {/* WhatsApp community button, displayed below customer support */}
+              <div className="-mt-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-primary uppercase">WhatsApp Community Button</span>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="footer-contact-button-visible" className="text-xs font-bold text-slate-700">Show Button</label>
+                    <Switch
+                      id="footer-contact-button-visible"
+                      checked={footerData.contactButtonVisible ?? false}
+                      onChange={(value) => setFooterData({ ...footerData, contactButtonVisible: value })}
+                    />
+                  </div>
+                </div>
+                <p className="m-0 text-xs text-slate-500">Displayed beneath the footer customer support details. Add text and a link, then enable Show Button.</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="min-w-0 block text-[10px] font-bold text-slate-600 uppercase">
+                    Button Text
+                    <textarea
+                      rows={2}
+                      value={footerData.contactButtonText ?? 'Join our WhatsApp messaging service'}
+                      onChange={(e) => setFooterData({ ...footerData, contactButtonText: e.target.value })}
+                      className="mt-1 w-full p-2 rounded-lg border border-slate-300 text-xs normal-case bg-white"
+                    />
+                  </label>
+                  <div className="min-w-0 flex flex-col gap-3">
+                    <label className="block text-[10px] font-bold text-slate-600 uppercase">
+                      Button Link
+                      <input
+                        type="text"
+                        value={footerData.contactButtonUrl ?? ''}
+                        onChange={(e) => setFooterData({ ...footerData, contactButtonUrl: e.target.value })}
+                        placeholder="https://chat.whatsapp.com/..."
+                        className="mt-1 w-full p-2 rounded-lg border border-slate-300 text-xs font-mono normal-case bg-white"
+                      />
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="footer-contact-button-new-tab" className="text-xs font-bold text-slate-700">Open in New Tab</label>
+                      <Switch
+                        id="footer-contact-button-new-tab"
+                        checked={footerData.contactButtonNewTab ?? true}
+                        onChange={(value) => setFooterData({ ...footerData, contactButtonNewTab: value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="min-w-0 md:col-span-2">
+                    <p className="mb-2 text-[10px] font-bold text-slate-600 uppercase">Button Icon (Optional)</p>
+                    <ImageUploadWidget
+                      value={footerData.contactButtonIcon ?? ''}
+                      onChange={(url) => setFooterData({ ...footerData, contactButtonIcon: url })}
+                      compact
+                      hideManualUrl
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Trust Badges Manager */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-3">
                 <div className="flex justify-between items-center">

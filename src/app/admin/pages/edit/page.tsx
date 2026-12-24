@@ -13004,6 +13004,62 @@ function PageBuilderContent() {
 
 
 
+                                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col gap-3 lg:col-span-3 order-last">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
+                                      <span className="text-xs font-bold text-slate-800">4. Contact Button</span>
+                                      <div className="flex items-center gap-2">
+                                        <label htmlFor={`contact-button-visible-${sec.id}`} className="text-xs font-bold text-slate-700">Show Button</label>
+                                        <Switch
+                                          id={`contact-button-visible-${sec.id}`}
+                                          checked={sec.data?.contactButtonVisible ?? false}
+                                          onChange={(value) => updateSectionData(sec.id, 'contactButtonVisible', value)}
+                                        />
+                                      </div>
+                                    </div>
+                                    <p className="m-0 text-xs text-slate-500">Displayed beneath the WhatsApp details. Add button text and a link, then enable Show Button to display it.</p>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                      <label className="block text-[10px] font-bold text-slate-600 uppercase">
+                                        Button Text
+                                        <textarea
+                                          rows={2}
+                                          value={sec.data?.contactButtonText ?? 'Join our WhatsApp messaging service'}
+                                          onChange={(e) => updateSectionData(sec.id, 'contactButtonText', e.target.value)}
+                                          placeholder="Join our WhatsApp messaging service"
+                                          className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold normal-case text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                                        />
+                                      </label>
+                                      <div className="flex flex-col gap-3">
+                                        <label className="block text-[10px] font-bold text-slate-600 uppercase">
+                                          Button Link
+                                          <input
+                                            type="text"
+                                            value={sec.data?.contactButtonUrl ?? ''}
+                                            onChange={(e) => updateSectionData(sec.id, 'contactButtonUrl', e.target.value)}
+                                            placeholder="https://whatsapp.com/channel/..."
+                                            className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono normal-case text-slate-800 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                                          />
+                                        </label>
+                                        <div className="flex items-center gap-2">
+                                          <label htmlFor={`contact-button-new-tab-${sec.id}`} className="text-xs font-bold text-slate-700">Open in New Tab</label>
+                                          <Switch
+                                            id={`contact-button-new-tab-${sec.id}`}
+                                            checked={sec.data?.contactButtonNewTab ?? true}
+                                            onChange={(value) => updateSectionData(sec.id, 'contactButtonNewTab', value)}
+                                          />
+                                        </div>
+                                      </div>
+                                      <div className="md:col-span-2">
+                                        <p className="mb-2 text-[10px] font-bold text-slate-600 uppercase">Button Icon (Optional)</p>
+                                        <ImageUploadWidget
+                                          value={sec.data?.contactButtonIcon ?? ''}
+                                          onChange={(url) => updateSectionData(sec.id, 'contactButtonIcon', url)}
+                                          compact
+                                          hideManualUrl
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+
                                   {/* Group 3: Office Addresses */}
 
                                   <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col gap-3">

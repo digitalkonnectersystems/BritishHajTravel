@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { normalizeFlightUrl } from "@/lib/flightUrl";
+import WhatsAppCommunityButton from "@/components/WhatsAppCommunityButton";
 
 export default function Footer({ initialFooterData = {} }: { initialFooterData?: any }) {
   const footerData = initialFooterData || {};
@@ -122,7 +123,7 @@ export default function Footer({ initialFooterData = {} }: { initialFooterData?:
           </div>
 
           {/* ── Column 4: Customer Support ── */}
-          <div className="col-span-2 md:col-span-1 lg:col-span-1">
+          <div className="min-w-0 col-span-2 md:col-span-1 lg:col-span-1">
             <h5 className="text-[15px] tracking-[0.16em] uppercase text-white mb-[18px] font-semibold">{footerData.supportTitle || ''}</h5>
             <ul className="list-none p-0 m-0 space-y-2.5">
               {(footerData.supportItems || []).map((item: any, cIdx: number) => {
@@ -161,6 +162,7 @@ export default function Footer({ initialFooterData = {} }: { initialFooterData?:
                 );
               })}
             </ul>
+            <WhatsAppCommunityButton data={footerData} />
           </div>
 
         </div>

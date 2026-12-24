@@ -5,8 +5,9 @@ import { useState } from "react";
 import { submitContactEnquiryAction } from "@/lib/publicEnquiryClient";
 import SubmissionSuccessModal from "@/components/SubmissionSuccessModal";
 import { FORM_SUCCESS_MESSAGE } from "@/lib/formSuccess";
+import WhatsAppCommunityButton, { type WhatsAppCommunityButtonData } from "@/components/WhatsAppCommunityButton";
 
-interface ContactSectionData {
+interface ContactSectionData extends WhatsAppCommunityButtonData {
   title?: string;
   subtitle?: string;
   eyebrow?: string;
@@ -173,6 +174,7 @@ export default function ContactFormSection({ data }: { data: ContactSectionData 
                       </div>
                     ))}
                   </div>
+                  <WhatsAppCommunityButton data={data} />
                 </div>
               </div>
 
