@@ -35,6 +35,28 @@ const accreditations = [
   { src: "/images_BHT/accreditations/nusuk-vertical.png", alt: "Nusuk official platform logo", vertical: true },
 ];
 
+function AccreditationBadges({ className }: { className: string }) {
+  return (
+    <div className={`mt-4 w-full flex-wrap items-center justify-center gap-3 ${className}`} role="group" aria-label="Travel industry accreditations">
+      {accreditations.map((badge) => (
+        <div
+          key={badge.alt}
+          className="bht-hero-accreditation-badge relative flex h-[74px] w-[74px] items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white p-1.5 shadow-[0_6px_16px_rgba(2,12,27,0.14)] sm:h-[82px] sm:w-[82px]"
+        >
+          <Image
+            src={badge.src}
+            alt={badge.alt}
+            width={82}
+            height={82}
+            className={`h-full w-full ${badge.vertical ? "object-cover object-center" : "object-contain"} ${badge.enlarged ? "scale-150" : ""}`}
+            sizes="(min-width: 1025px) 55px, 82px"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const fallbackSocialIconClass: Record<string, string> = {
   facebook: "fa-facebook-f",
   instagram: "fa-instagram",
@@ -211,7 +233,7 @@ function HeroSidePanel({
   return (
     <div
       className={[
-        "bht-hero-side-panel relative flex h-full min-h-[300px] sm:min-h-[330px] lg:min-h-[360px] min-w-0 flex-col overflow-hidden px-5 py-6 pb-6 text-white sm:px-6 sm:pb-[60px]",
+        "bht-hero-side-panel relative flex h-full min-h-[300px] sm:min-h-[330px] lg:min-h-[360px] min-w-0 flex-col overflow-hidden px-5 py-6 pb-6 text-white sm:px-6 sm:pb-[60px] 2xl:pb-9",
         className,
         isRed
           ? "bg-red"
@@ -229,13 +251,13 @@ function HeroSidePanel({
         <p className="mt-3 text-sm sm:text-[16px] leading-6 text-white/90 ">{description}</p>
 
         {image ? (
-          <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-2">
-            <div className="relative h-40 overflow-hidden rounded-xl bg-white/5 sm:h-44 2xl:h-[180px]">
+          <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-2 2xl:mt-4">
+            <div className="relative h-40 overflow-hidden rounded-xl bg-white/5 sm:h-44 2xl:h-[128px]">
               <img src={image} alt="" className={`h-full w-full object-cover ${image === "/images_BHT/hotels/makkah-clock-tower-low-angle.png" ? "object-top" : ""}`} loading="lazy" />
             </div>
           </div>
         ) : (
-          <div className="mt-5 flex h-40 items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/5 text-center text-sm text-white/45 sm:h-44 2xl:h-[180px]">
+          <div className="mt-5 flex h-40 items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/5 text-center text-sm text-white/45 sm:h-44 2xl:mt-4 2xl:h-[128px]">
             <div>
               <ImageIcon className="mx-auto mb-2 h-8 w-8" />
               <div>{caption || "Add panel image"}</div>
@@ -246,8 +268,8 @@ function HeroSidePanel({
         {/* {!route && caption ? <p className="mt-4 text-center text-sm leading-6 text-white/45">{caption}</p> : null} */}
 
         {route ? (
-          <div className="mt-auto pt-7">
-            <div className="mb-6 flex items-center justify-between font-serif text-[clamp(1.75rem,3vw,2.375rem)] tracking-tight text-white">
+          <div className="mt-auto pt-7 2xl:pt-4">
+            <div className="mb-6 flex items-center justify-between font-serif text-[clamp(1.75rem,3vw,2.375rem)] tracking-tight text-white 2xl:mb-4">
               <span>{route.from}</span>
               <span className="mx-3 flex-1 border-t border-dashed border-white/40" />
               <span>{route.to}</span>
@@ -255,7 +277,7 @@ function HeroSidePanel({
             {buttonLink && buttonLabel ? (
               <Link
                 href={buttonLink}
-                className="inline-flex min-h-[48px] sm:min-h-[56px] w-full items-center justify-center rounded-full bg-white px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-red transition hover:translate-y-[-1px] hover:shadow-lg"
+                className="inline-flex min-h-[48px] sm:min-h-[56px] 2xl:min-h-[48px] w-full items-center justify-center rounded-full bg-white px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-red transition hover:translate-y-[-1px] hover:shadow-lg"
               >
                 {buttonLabel} <MoveRight className="ml-2 h-5 w-5" />
               </Link>
@@ -264,7 +286,7 @@ function HeroSidePanel({
         ) : (
           <>
             {chips && chips.length > 0 ? (
-              <div className="mt-auto flex flex-wrap gap-2 pt-7 sm:gap-3">
+              <div className="mt-auto flex flex-wrap gap-2 pt-7 sm:gap-3 2xl:gap-2 2xl:pt-4">
                 {chips.map((chip) => (
                   <span key={chip} className="inline-flex items-center rounded-full border border-white/55 px-3 py-1.5 text-xs font-semibold text-white/95 sm:px-4 sm:py-2 sm:text-sm">
                     {chip}
@@ -276,7 +298,7 @@ function HeroSidePanel({
             {buttonLink && buttonLabel ? (
               <Link
                 href={buttonLink}
-                className="mt-5 inline-flex min-h-[48px] sm:min-h-[56px] w-full items-center justify-center rounded-full bg-white px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-primary transition hover:translate-y-[-1px] hover:shadow-lg"
+                className="mt-5 inline-flex min-h-[48px] sm:min-h-[56px] 2xl:mt-4 2xl:min-h-[48px] w-full items-center justify-center rounded-full bg-white px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-primary transition hover:translate-y-[-1px] hover:shadow-lg"
               >
                 {buttonLabel} <MoveRight className="ml-2 h-5 w-5" />
               </Link>
@@ -504,19 +526,19 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                   </>
                 ) : null}
 
-                <div className="relative z-10 grid h-full grid-cols-1 items-center gap-6 px-5 py-6 sm:px-8 md:px-10 min-[1025px]:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-8 lg:px-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)] 2xl:gap-10 2xl:px-10 2xl:py-12 mx-auto max-w-[1400px]">
-                  <div className="flex min-w-0 flex-col justify-center">
-                    <div className="hero">
+                <div className="bht-hero-main-grid relative z-10 grid h-full grid-cols-1 items-center gap-6 px-5 py-6 sm:px-8 md:px-10 min-[1025px]:grid-cols-[minmax(0,1fr)_minmax(0,400px)] min-[1025px]:grid-rows-[auto_1fr] lg:gap-8 lg:px-5 2xl:min-h-[540px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)] 2xl:gap-x-10 2xl:px-10 2xl:py-6 mx-auto max-w-[1400px]">
+                  <div className="flex min-w-0 flex-col justify-center min-[1025px]:col-start-1 min-[1025px]:row-start-2 min-[1025px]:self-start min-[1025px]:justify-start min-[1025px]:pt-2">
+                    <div className="hero max-w-[36rem]">
                       {heroData.heroEyebrow ? <div className="mb-3 text-[11px] md:text-[13px] font-extrabold uppercase tracking-[0.18em] text-ink">{heroData.heroEyebrow}</div> : null}
                       {heroData.title ? <h1 className="font-serif text-[clamp(1.75rem,2.2vw,2.625rem)] leading-[0.98] text-primary" dangerouslySetInnerHTML={{ __html: heroData.title }} /> : null}
                       {heroData.description ? <p className="mt-4 max-w-[36rem] text-sm sm:text-base leading-6 sm:leading-7 text-ink lg:leading-8 font-medium">{heroData.description}</p> : null}
 
                       {heroData.primaryBtnLink && heroData.primaryBtnLabel || heroData.secondaryBtnLink && heroData.secondaryBtnLabel ? (
-                        <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-4">
+                        <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-4 2xl:mt-6">
                           {heroData.primaryBtnLink && heroData.primaryBtnLabel ? (
                             <Link
                               href={heroData.primaryBtnLink}
-                              className="fadeOut inline-flex min-h-[48px] sm:min-h-[56px] max-w-full items-center justify-center rounded-full bg-red px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-red/90 sm:px-7"
+                              className="fadeOut inline-flex min-h-[48px] sm:min-h-[56px] 2xl:min-h-[48px] max-w-full items-center justify-center rounded-full bg-red px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-red/90 sm:px-7"
                             >
                               {heroData.primaryBtnLabel}
                             </Link>
@@ -524,7 +546,7 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                           {heroData.secondaryBtnLink && heroData.secondaryBtnLabel ? (
                             <Link
                               href={heroData.secondaryBtnLink}
-                              className="fadeOut inline-flex min-h-[48px] sm:min-h-[56px] max-w-full items-center justify-center rounded-full bg-white px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-primary transition hover:bg-slate-100 sm:px-7"
+                              className="fadeOut inline-flex min-h-[48px] sm:min-h-[56px] 2xl:min-h-[48px] max-w-full items-center justify-center rounded-full bg-white px-6 text-center text-sm font-extrabold uppercase tracking-[0.1em] text-primary transition hover:bg-slate-100 sm:px-7"
                             >
                               {heroData.secondaryBtnLabel}
                             </Link>
@@ -534,9 +556,11 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                     </div>
                   </div>
 
-                  <div className="mx-auto flex w-full min-w-0 flex-col sm:max-w-full md:max-w-[400px] 2xl:max-w-[440px]">
+                  <AccreditationBadges className="hidden min-[1025px]:col-start-1 min-[1025px]:row-start-1 min-[1025px]:mt-0 min-[1025px]:flex min-[1025px]:w-full min-[1025px]:max-w-[36rem] min-[1025px]:flex-nowrap min-[1025px]:justify-start min-[1025px]:justify-self-start min-[1025px]:self-start" />
+
+                  <div className="mx-auto flex w-full min-w-0 flex-col sm:max-w-full md:max-w-[400px] min-[1025px]:contents">
                     {activeSocialLinks.length > 0 ? (
-                      <nav aria-label="Follow us on social media" className="mb-4 flex flex-wrap items-center justify-center gap-2.5">
+                      <nav aria-label="Follow us on social media" className="mb-4 flex flex-wrap items-center justify-center gap-2.5 min-[1025px]:col-start-2 min-[1025px]:row-start-1 min-[1025px]:mb-0 min-[1025px]:justify-self-center min-[1025px]:self-start">
                         {activeSocialLinks.map((item, index) => {
                           const socialKey = item.name.trim().toLowerCase().split(/[\s(]/)[0];
                           const iconName = fallbackSocialIconClass[socialKey];
@@ -567,16 +591,16 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                       </nav>
                     ) : null}
 
-                    <div className="mx-auto w-full md:max-w-[400px] sm:max-w-full min-w-0 rounded-2xl bg-[#0B1672] p-5 shadow-[0_22px_40px_rgba(2,12,27,0.25)] sm:rounded-[28px] sm:p-6 md:p-7 2xl:max-w-[440px]">
+                    <div className="mx-auto w-full md:max-w-[400px] sm:max-w-full min-w-0 rounded-2xl bg-[#0B1672] p-5 shadow-[0_22px_40px_rgba(2,12,27,0.25)] sm:rounded-[28px] sm:p-6 md:p-7 min-[1025px]:col-start-2 min-[1025px]:row-start-2 min-[1025px]:self-start 2xl:max-w-[440px] 2xl:p-5">
                       {heroData.quoteTitle?.trim() ? (
-                        <h2 className="mb-6 text-center font-serif text-[clamp(1.5rem,2.2vw,2rem)] leading-[1.1] text-white">Call Back Request</h2>
+                        <h2 className="mb-6 text-center font-serif text-[clamp(1.5rem,2.2vw,2rem)] leading-[1.1] text-white 2xl:mb-3">Call Back Request</h2>
                       ) : null}
                     {quoteStatus ? <p className="mb-4 text-center text-sm font-semibold text-white">{quoteStatus}</p> : null}
 
-                    <form noValidate className="flex h-full flex-col gap-5" onSubmit={handleQuoteSubmit}>
-                      <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2">
+                    <form noValidate className="flex h-full flex-col gap-5 2xl:gap-3" onSubmit={handleQuoteSubmit}>
+                      <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 2xl:gap-3">
                         <div>
-                          <label htmlFor="quote-fullName" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white">
+                          <label htmlFor="quote-fullName" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white 2xl:mb-1">
                             Your Name
                           </label>
                           <input
@@ -588,14 +612,14 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                               setQuoteForm({ ...quoteForm, fullName: e.target.value });
                               if (quoteErrors.fullName) setQuoteErrors((prev) => ({ ...prev, fullName: "" }));
                             }}
-                            className={`h-12 w-full font-medium rounded-sm border bg-white px-3 text-sm text-ink outline-none transition ${quoteErrors.fullName ? "border-red-600 ring-1 ring-red-600" : "border-slate-200 focus:border-red"
+                            className={`h-12 2xl:h-10 w-full font-medium rounded-sm border bg-white px-3 text-sm text-ink outline-none transition ${quoteErrors.fullName ? "border-red-600 ring-1 ring-red-600" : "border-slate-200 focus:border-red"
                               }`}
                           />
                           {quoteErrors.fullName ? <span className="mt-1 block text-xs font-semibold text-red-200">{quoteErrors.fullName}</span> : null}
                         </div>
 
                         <div>
-                          <label htmlFor="quote-phone" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white">
+                          <label htmlFor="quote-phone" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white 2xl:mb-1">
                             Phone Number
                           </label>
                           <input
@@ -610,14 +634,14 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                               setQuoteForm({ ...quoteForm, phone: value });
                               if (quoteErrors.phone) setQuoteErrors((prev) => ({ ...prev, phone: "" }));
                             }}
-                            className={`h-12 w-full font-medium rounded-sm border bg-white px-3 text-sm text-ink outline-none transition ${quoteErrors.phone ? "border-red-600 ring-1 ring-red-600" : "border-slate-200 focus:border-red"
+                            className={`h-12 2xl:h-10 w-full font-medium rounded-sm border bg-white px-3 text-sm text-ink outline-none transition ${quoteErrors.phone ? "border-red-600 ring-1 ring-red-600" : "border-slate-200 focus:border-red"
                               }`}
                           />
                           {quoteErrors.phone ? <span className="mt-1 block text-xs font-semibold text-red-200">{quoteErrors.phone}</span> : null}
                         </div>
 
                         <div>
-                          <label htmlFor="quote-email" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white">
+                          <label htmlFor="quote-email" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white 2xl:mb-1">
                             Email Address
                           </label>
                           <input
@@ -629,14 +653,14 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                               setQuoteForm({ ...quoteForm, email: e.target.value });
                               if (quoteErrors.email) setQuoteErrors((prev) => ({ ...prev, email: "" }));
                             }}
-                            className={`h-12 w-full font-medium rounded-sm border bg-white px-3 text-sm text-ink outline-none transition ${quoteErrors.email ? "border-red-600 ring-1 ring-red-600" : "border-slate-200 focus:border-red"
+                            className={`h-12 2xl:h-10 w-full font-medium rounded-sm border bg-white px-3 text-sm text-ink outline-none transition ${quoteErrors.email ? "border-red-600 ring-1 ring-red-600" : "border-slate-200 focus:border-red"
                               }`}
                           />
                           {quoteErrors.email ? <span className="mt-1 block text-xs font-semibold text-red-200">{quoteErrors.email}</span> : null}
                         </div>
 
                         <div>
-                          <label htmlFor="quote-package" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white">
+                          <label htmlFor="quote-package" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white 2xl:mb-1">
                             Package
                           </label>
                           <div className="relative">
@@ -644,7 +668,7 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                               id="quote-package"
                               value={quoteForm.packageType}
                               onChange={(e) => setQuoteForm({ ...quoteForm, packageType: e.target.value })}
-                              className="h-12 w-full font-medium cursor-pointer appearance-none rounded-sm border border-slate-200 bg-white pl-3 pr-10 text-sm text-ink outline-none transition focus:border-red"
+                              className="h-12 2xl:h-10 w-full font-medium cursor-pointer appearance-none rounded-sm border border-slate-200 bg-white pl-3 pr-10 text-sm text-ink outline-none transition focus:border-red"
                             >
                               <option>Select Package</option>
                               <option>Umrah Package</option>
@@ -658,7 +682,7 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                       </div>
 
                       <div>
-                        <label htmlFor="quote-pilgrims" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white">
+                        <label htmlFor="quote-pilgrims" className="mb-2 block text-xs md:text-[13px] font-extrabold uppercase tracking-wide text-white 2xl:mb-1">
                           Number of Pilgrims
                         </label>
                         <div className="relative">
@@ -668,7 +692,7 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                             min="1"
                             value={quoteForm.adults}
                             onChange={(e) => setQuoteForm({ ...quoteForm, adults: parseInt(e.target.value, 10) || 1 })}
-                            className="h-12 w-full font-medium appearance-none rounded-sm border border-slate-200 bg-white pl-3 pr-12 text-sm text-ink outline-none transition focus:border-red [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                            className="bht-pilgrim-count-input h-12 2xl:h-10 w-full font-medium rounded-sm border border-slate-200 bg-white pl-3 pr-12 text-sm text-ink outline-none transition focus:border-red"
                           />
                           <div className="absolute inset-y-1 right-1 flex w-8 flex-col">
                             <button
@@ -692,10 +716,10 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                         </div>
                       </div>
 
-                      <div className="pt-2">
+                      <div className="pt-2 2xl:pt-0">
                         <button
                           type="submit"
-                          className="inline-flex min-h-[48px] sm:min-h-[56px] w-full items-center justify-center bg-red px-6 text-center text-sm rounded-full font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-red/90"
+                          className="inline-flex min-h-[48px] sm:min-h-[56px] 2xl:min-h-[48px] w-full items-center justify-center bg-red px-6 text-center text-sm rounded-full font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-red/90"
                         >
                           Submit
                         </button>
@@ -703,23 +727,7 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
                     </form>
                     </div>
 
-                    <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-3" role="group" aria-label="Travel industry accreditations">
-                      {accreditations.map((badge) => (
-                        <div
-                          key={badge.alt}
-                          className="relative flex h-[74px] w-[74px] items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white p-1.5 shadow-[0_6px_16px_rgba(2,12,27,0.14)] sm:h-[82px] sm:w-[82px]"
-                        >
-                          <Image
-                            src={badge.src}
-                            alt={badge.alt}
-                            width={82}
-                            height={82}
-                            className={`h-full w-full ${badge.vertical ? "object-cover object-center" : "object-contain"} ${badge.enlarged ? "scale-150" : ""}`}
-                            sizes="82px"
-                          />
-                        </div>
-                      ))}
-                    </div>
+                    <AccreditationBadges className="flex min-[1025px]:hidden" />
                   </div>
                 </div>
               </div>
@@ -744,8 +752,8 @@ export default function HomepageHeroBanner({ data, pageData, backgroundImage, pu
           </div>
         </div>
 
-        {visibleVisaCards.length > 0 ? <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-8">
-          <div className="relative z-20 -mt-2 overflow-hidden rounded-3xl border border-slate-100/90 bg-white p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] sm:-mt-4 sm:p-6 md:-mt-6 md:rounded-[30px] md:p-7 lg:-mt-8">
+        {visibleVisaCards.length > 0 ? <div className="mx-auto w-full max-w-[1400px] px-4 pt-[10px] sm:px-6 lg:px-8">
+          <div className="relative z-20 -mt-2 overflow-hidden rounded-3xl border border-slate-100/90 bg-white p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] sm:-mt-4 sm:p-6 md:-mt-6 md:rounded-[30px] md:p-7 lg:-mt-8 2xl:-mt-[27px]">
             <div className="mb-6 flex flex-col items-center justify-between gap-4 md:mb-7 md:flex-row">
               <div className="hidden w-1/4 items-center justify-start lg:flex">
                 <KaabaJourneyIllustration

@@ -4303,3 +4303,26 @@ hr {
 .border-line {
   border-color: #d1d1d1;
 }
+
+.bht-pilgrim-count-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.bht-pilgrim-count-input::-webkit-inner-spin-button,
+.bht-pilgrim-count-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@media (min-width: 1025px) {
+  .bht-hero-main-grid {
+    row-gap: 11px;
+  }
+
+  .bht-hero-accreditation-badge {
+    width: 55px;
+    height: 55px;
+    padding: 4px;
+  }
+}
