@@ -711,7 +711,7 @@ export default function LlmsTxtConfigCard({
               id="llms-max-links"
               type="number"
               min={1}
-              max={100}
+              max={1000}
               disabled={permissionDenied}
               value={draft.maxLinksPerSection}
               onChange={(e) =>
