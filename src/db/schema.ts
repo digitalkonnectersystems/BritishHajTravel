@@ -9,6 +9,7 @@ import {
   decimal,
   json,
   index,
+  uniqueIndex,
   customType,
 } from 'drizzle-orm/mysql-core';
 
@@ -613,4 +614,102 @@ export const videoLibrary = mysqlTable('video_library', {
   deletedAt: timestamp('deleted_at'),
 }, table => ({
   statusDeletedIdx: index('video_library_status_deleted_idx').on(table.status, table.deletedAt),
+}));
+
+// 14. AI.txt Configuration & Management Module
+export const aiTxtSettings = mysqlTable('ai_txt_settings', {
+  id: int('id').autoincrement().primaryKey(),
+  siteId: varchar('site_id', { length: 64 }).notNull().default('default').unique(),
+  enabled: boolean('enabled').notNull().default(false),
+  specification: varchar('specification', { length: 64 }).notNull().default('spawning-ai-txt'),
+  specificationVersion: varchar('specification_version', { length: 32 }).notNull().default('1.0'),
+  policyMode: varchar('policy_mode', { length: 32 }).notNull().default('spawning'),
+  websiteName: varchar('website_name', { length: 255 }),
+  websiteDescription: text('website_description'),
+  contentOwner: varchar('content_owner', { length: 255 }),
+  contactEmail: varchar('contact_email', { length: 254 }),
+  attribution: text('attribution'),
+  copyrightNotice: varchar('copyright_notice', { length: 500 }),
+  licensingUrl: varchar('licensing_url', { length: 500 }),
+  privacyPolicyUrl: varchar('privacy_policy_url', { length: 500 }),
+  termsUrl: varchar('terms_url', { length: 500 }),
+  policySettings: longtext('policy_settings'),
+  contentTypeSettings: longtext('content_type_settings'),
+  customContent: longtext('custom_content'),
+  generatedContent: longtext('generated_content'),
+  publishedContent: longtext('published_content'),
+  contentHash: varchar('content_hash', { length: 64 }),
+  configurationVersion: int('configuration_version').notNull().default(1),
+  validationStatus: varchar('validation_status', { length: 32 }).notNull().default('not_validated'),
+  validationErrors: longtext('validation_errors'),
+  lastGeneratedAt: timestamp('last_generated_at'),
+  lastPublishedAt: timestamp('last_published_at'),
+  lastSyncedAt: timestamp('last_synced_at'),
+  lastValidatedAt: timestamp('last_validated_at'),
+  autoRefreshEnabled: boolean('auto_refresh_enabled').notNull().default(true),
+  refreshInterval: int('refresh_interval').notNull().default(300),
+  createdBy: varchar('created_by', { length: 128 }),
+  updatedBy: varchar('updated_by', { length: 128 }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
+});
+
+export const aiTxtRules = mysqlTable('ai_txt_rules', {
+  id: int('id').autoincrement().primaryKey(),
+  siteId: varchar('site_id', { length: 64 }).notNull().default('default'),
+  ruleName: varchar('rule_name', { length: 180 }).notNull(),
+  ruleType: varchar('rule_type', { length: 48 }).notNull(),
+  pathPattern: varchar('path_pattern', { length: 512 }).notNull(),
+  contentType: varchar('content_type', { length: 64 }).notNull().default('all'),
+  permission: varchar('permission', { length: 24 }).notNull(),
+  description: text('description'),
+  isActive: boolean('is_active').notNull().default(true),
+  priority: int('priority').notNull().default(0),
+  createdBy: varchar('created_by', { length: 128 }),
+  updatedBy: varchar('updated_by', { length: 128 }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  deletedAt: timestamp('deleted_at'),
+}, table => ({
+  siteActivePriorityIdx: index('ai_txt_rules_site_active_priority_idx').on(
+    table.siteId,
+    table.isActive,
+    table.priority
+  ),
+}));
+
+export const aiTxtExcludedPaths = mysqlTable('ai_txt_excluded_paths', {
+  id: int('id').autoincrement().primaryKey(),
+  siteId: varchar('site_id', { length: 64 }).notNull().default('default'),
+  pathPattern: varchar('path_pattern', { length: 512 }).notNull(),
+  reason: varchar('reason', { length: 255 }),
+  isSystem: boolean('is_system').notNull().default(false),
+  createdBy: varchar('created_by', { length: 128 }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+}, table => ({
+  sitePathUnique: uniqueIndex('ai_txt_excluded_paths_site_path_uq').on(
+    table.siteId,
+    table.pathPattern
+  ),
+}));
+
+export const aiTxtGenerationLogs = mysqlTable('ai_txt_generation_logs', {
+  id: int('id').autoincrement().primaryKey(),
+  siteId: varchar('site_id', { length: 64 }).notNull().default('default'),
+  action: varchar('action', { length: 64 }).notNull(),
+  result: varchar('result', { length: 32 }).notNull(),
+  contentVersion: int('content_version').notNull().default(1),
+  contentHash: varchar('content_hash', { length: 64 }),
+  contentSnapshot: longtext('content_snapshot'),
+  fileSizeBytes: int('file_size_bytes').notNull().default(0),
+  errorMessage: text('error_message'),
+  userId: varchar('user_id', { length: 128 }),
+  createdAt: timestamp('created_at').defaultNow(),
+}, table => ({
+  siteCreatedIdx: index('ai_txt_generation_logs_site_created_idx').on(
+    table.siteId,
+    table.createdAt
+  ),
 }));

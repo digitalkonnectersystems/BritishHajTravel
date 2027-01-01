@@ -16,6 +16,10 @@ import { logAdminActivityAction } from '@/actions/activityActions';
 import { dedupeRecipientChannels, hasInvalidEmailRecipient, normalizeEmailRecipients } from '@/lib/emailRecipients';
 import { normalizeFormRoutingRules } from '@/lib/formEmailRules';
 import { mergeFormEmailTemplates, validateFormEmailTemplates } from '@/lib/formEmailTemplates';
+import {
+  getSeoIntelligenceMemoryCache,
+  setSeoIntelligenceMemoryCache,
+} from '@/lib/seoIntelligenceCache';
 
 // Cached reads go stale after this long (seconds) and refetch in the background.
 // Saves from the admin also bust these instantly via updateTag(), so content
@@ -1938,7 +1942,7 @@ export async function getDefaultSeoIntelligence() {
   };
 }
 
-let seoIntelligenceMemoryCache: any = null;
+type SeoIntelligenceCacheValue = Awaited<ReturnType<typeof getDefaultSeoIntelligence>> & Record<string, unknown>;
 
 async function fetchSeoIntelligenceFromDb() {
   const startedAt = Date.now();
@@ -1960,8 +1964,9 @@ async function fetchSeoIntelligenceFromDb() {
     runtimeError('seo_settings.db_failed', err, { elapsedMs: Date.now() - startedAt });
     console.warn('fetchSeoIntelligenceFromDb error:', err);
   }
-  runtimeWarn('seo_settings.db_fallback', { fallback: seoIntelligenceMemoryCache ? 'memory' : 'staging_defaults', elapsedMs: Date.now() - startedAt });
-  return seoIntelligenceMemoryCache || await getDefaultSeoIntelligence();
+  const memoryCached = getSeoIntelligenceMemoryCache<SeoIntelligenceCacheValue>();
+  runtimeWarn('seo_settings.db_fallback', { fallback: memoryCached ? 'memory' : 'staging_defaults', elapsedMs: Date.now() - startedAt });
+  return memoryCached || await getDefaultSeoIntelligence();
 }
 
 export async function getSeoIntelligenceSettings() {
@@ -1978,8 +1983,9 @@ export async function getSeoIntelligenceSettings() {
     console.warn('getSeoIntelligenceSettings DB query failed, using defaults:', err);
   }
   if (!data) {
-    runtimeWarn('seo_settings.load_fallback', { fallback: seoIntelligenceMemoryCache ? 'memory' : 'staging_defaults' });
-    data = seoIntelligenceMemoryCache || await getDefaultSeoIntelligence();
+    const memoryCached = getSeoIntelligenceMemoryCache<SeoIntelligenceCacheValue>();
+    runtimeWarn('seo_settings.load_fallback', { fallback: memoryCached ? 'memory' : 'staging_defaults' });
+    data = memoryCached || await getDefaultSeoIntelligence();
   }
   return data;
 }
@@ -2006,7 +2012,7 @@ export async function saveSeoIntelligenceSettingsAction(settings: any) {
       await db.insert(siteSettings).values({ key: 'seo_intelligence', value });
     }
 
-    seoIntelligenceMemoryCache = valueObject;
+    setSeoIntelligenceMemoryCache(valueObject);
     await logAdminActivityAction({
       type: 'settings',
       action: 'Updated SEO Intelligence',

@@ -2479,7 +2479,7 @@ function PageBuilderContent() {
 
       {/* ── Top Bar Breadcrumb & Header ── */}
 
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 lg:px-6 rounded-3xl border border-slate-200/80 shadow-2xs">
+      <div className="sticky top-0 z-30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white/95 backdrop-blur-sm p-4 lg:px-6 rounded-3xl border border-slate-200/80 shadow-sm">
 
         <div className="flex items-center gap-3">
 
@@ -2599,7 +2599,7 @@ function PageBuilderContent() {
 
         /* HOMEPAGE HERO BANNER EDITOR (1920px x 640px, MIN-HEIGHT 640px) */
 
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col gap-6">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col gap-6 min-w-0 overflow-hidden">
 
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
 
@@ -2639,11 +2639,11 @@ function PageBuilderContent() {
 
           {/* Split Desktop Grid: Image Upload & Dropzone (Left) + Live 640px Hero Preview Card (Right) */}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch min-w-0">
 
             {/* Left 5-Col Upload & Main Banner Settings */}
 
-            <div className="lg:col-span-5 flex flex-col gap-4">
+            <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
 
               <div
 
@@ -2773,7 +2773,7 @@ function PageBuilderContent() {
 
             {/* Right 7-Col Real-Time Live 640px Hero Preview Box (Matching Frontend Layout 100%) */}
 
-            <div className="lg:col-span-7 relative rounded-3xl overflow-hidden shadow-xl border border-slate-900/20 p-6 md:p-8 flex flex-col justify-between text-white aspect-[3/1] min-h-[320px]">
+            <div className="lg:col-span-7 w-full min-w-0 max-w-full relative rounded-3xl overflow-hidden shadow-xl border border-slate-900/20 p-6 md:p-8 flex flex-col justify-between text-white min-h-[320px]">
 
               <div
 

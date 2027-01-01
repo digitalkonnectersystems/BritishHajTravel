@@ -190,7 +190,7 @@ function BlogEditorInner() {
       <form onSubmit={handleSave} className="flex flex-col gap-6">
 
         {/* Top Bar */}
-        <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="sticky top-0 z-30 flex items-center justify-between flex-wrap gap-3 bg-white/95 backdrop-blur-sm p-4 lg:px-6 rounded-3xl border border-slate-200/80 shadow-sm">
           <div className="flex items-center gap-3">
             <Link href="/admin/blogs" className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-slate-800 no-underline transition-colors">
               <ArrowLeft className="w-3.5 h-3.5" /> Back to Blogs

@@ -808,14 +808,35 @@ export default function EditPackageClient({ packageData }: EditPackageClientProp
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl mx-auto pb-10">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200/60">
-        <div className="flex items-center gap-4">
+      <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 bg-white/95 backdrop-blur-sm p-4 lg:px-6 rounded-3xl border border-slate-200/80 shadow-sm">
+        <div className="flex items-center gap-3">
           <Link href={editingPkg.type === 'hajj' ? '/admin/hajj-packages' : '/admin/umrah-packages'} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200 text-slate-600 transition-colors">
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <h1 className="text-2xl font-extrabold text-slate-900 m-0 flex items-center gap-2">
+          <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 m-0 flex items-center gap-2">
             <Edit2 className="w-5 h-5 text-red" /> Edit {editingPkg.type === 'hajj' ? 'Hajj' : 'Umrah'} Package
           </h1>
+        </div>
+        <div className="flex items-center gap-2.5">
+          {saveMsg && (
+            <span className="text-xs font-bold text-primary bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+              {saveMsg}
+            </span>
+          )}
+          <Link
+            href={editingPkg.type === 'hajj' ? '/admin/hajj-packages' : '/admin/umrah-packages'}
+            className="px-4 py-2 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors no-underline"
+          >
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            form="edit-package-form"
+            disabled={isSubmitting}
+            className="px-5 py-2 rounded-full text-xs font-extrabold bg-primary text-white border-none cursor-pointer shadow-md hover:bg-white hover:text-primary transition-colors disabled:opacity-50"
+          >
+            {isSubmitting ? 'Saving...' : 'Save Changes'}
+          </button>
         </div>
       </div>
 
@@ -837,7 +858,7 @@ export default function EditPackageClient({ packageData }: EditPackageClientProp
           </button>
         </div>
 
-        <form onSubmit={handleUpdate} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form id="edit-package-form" onSubmit={handleUpdate} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
 
 
           {activeTab === 'basic' && (

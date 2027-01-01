@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { getCurrencySettingsAction, saveCurrencySettingsAction } from '@/actions/currencyActions';
 import { CURRENCY_OPTIONS, DEFAULT_CURRENCY, type CurrencySettings } from '@/lib/currencySettings';
@@ -52,6 +52,8 @@ import { getEnquiriesList, deleteEnquiriesBulkAction, markEnquiriesReadAction, u
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import ConfirmModal, { ConfirmModalConfig } from '@/components/ui/ConfirmModal';
+import LlmsTxtConfigCard from '@/components/admin/LlmsTxtConfigCard';
+import AiTxtConfigCard from '@/components/admin/AiTxtConfigCard';
 import GlassNotificationModal from '@/components/ui/GlassNotificationModal';
 import ModalPortal from '@/components/ui/ModalPortal';
 import {
@@ -251,6 +253,66 @@ export default function AdminSettingsPage() {
     sizeKb: '0',
     lastGenerated: null,
   });
+  const [seoSyncKey, setSeoSyncKey] = useState(0);
+  const [indexingToggling, setIndexingToggling] = useState(false);
+  const [llmsTxtStatus, setLlmsTxtStatus] = useState<{ enabled: boolean }>({ enabled: false });
+  const [aiTxtStatus, setAiTxtStatus] = useState<{ enabled: boolean; migrationRequired: boolean }>({
+    enabled: false,
+    migrationRequired: false,
+  });
+
+  const handleLlmsStatusChange = useCallback((status: { enabled: boolean }) => {
+    setLlmsTxtStatus((prev) => (prev.enabled === status.enabled ? prev : status));
+  }, []);
+
+  const handleAiStatusChange = useCallback((status: { enabled: boolean; migrationRequired: boolean }) => {
+    setAiTxtStatus((prev) =>
+      prev.enabled === status.enabled && prev.migrationRequired === status.migrationRequired ? prev : status
+    );
+  }, []);
+
+  const handleToggleAllowIndexing = async (checked: boolean) => {
+    setIndexingToggling(true);
+    try {
+      const res = await fetch('/api/admin/seo/indexing-toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allowIndexing: checked }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        showNotification('Update Failed', data?.error || 'Could not update master indexing toggle.', 'error');
+        return;
+      }
+
+      const enabled = Boolean(data.allowIndexing);
+      setSeoData((prev: any) => ({ ...prev, siteIndexingEnabled: enabled }));
+      setLlmsTxtStatus({ enabled: Boolean(data.llmsTxt?.enabled ?? enabled) });
+      setAiTxtStatus({
+        enabled: Boolean(data.aiTxt?.enabled ?? enabled),
+        migrationRequired: Boolean(data.aiTxt?.migrationRequired),
+      });
+      setSeoSyncKey((k) => k + 1);
+
+      if (data.aiTxt?.migrationRequired) {
+        showNotification(
+          enabled ? 'Indexing Enabled (Partial)' : 'Indexing Disabled (Partial)',
+          `Sitemap, Robots.txt, and LLMs.txt were ${enabled ? 'enabled' : 'disabled'}. AI.txt requires running drizzle/ai_txt_upgrade.sql.`,
+          'warning'
+        );
+      } else {
+        showNotification(
+          enabled ? 'All 4 SEO Endpoints Enabled' : 'All 4 SEO Endpoints Disabled',
+          `Sitemap, Robots.txt, LLMs.txt, and AI.txt have been ${enabled ? 'activated' : 'deactivated'}.`,
+          'success'
+        );
+      }
+    } catch {
+      showNotification('Network Error', 'Failed to reach indexing toggle endpoint.', 'error');
+    } finally {
+      setIndexingToggling(false);
+    }
+  };
 
   // Users state
   const [usersList, setUsersList] = useState<any[]>([]);
@@ -2449,20 +2511,21 @@ export default function AdminSettingsPage() {
                   <span className="text-xs font-bold text-slate-700">Allow Indexing</span>
                   <Switch
                     checked={Boolean(seoData.siteIndexingEnabled ?? true)}
+                    disabled={indexingToggling}
                     onChange={(checked: boolean) => {
                       if (!checked) {
                         setConfirmConfig({
                           title: '⚠️ Block Search Engine Crawling?',
-                          message: 'Disabling site indexing adds "Disallow: /" to robots.txt and "noindex" tags across public pages. This will cause pages to disappear from Google search results. Are you sure?',
-                          confirmText: 'Yes, Block Indexing',
+                          message: 'Disabling Allow Indexing deactivates Sitemap, Robots.txt (adds Disallow: /), LLMs.txt, and AI.txt across public routes. Are you sure?',
+                          confirmText: 'Yes, Disable All',
                           variant: 'danger',
-                          onConfirm: () => {
-                            setSeoData({ ...seoData, siteIndexingEnabled: false });
+                          onConfirm: async () => {
+                            await handleToggleAllowIndexing(false);
                             setConfirmConfig(null);
                           },
                         });
                       } else {
-                        setSeoData({ ...seoData, siteIndexingEnabled: true });
+                        void handleToggleAllowIndexing(true);
                       }
                     }}
                   />
@@ -2733,6 +2796,24 @@ export default function AdminSettingsPage() {
                   </div>
                 </div>
 
+                {/* 2b. LLMs.txt Configuration Card */}
+                <div className="lg:col-span-2">
+                  <LlmsTxtConfigCard
+                    onNotify={showNotification}
+                    syncKey={seoSyncKey}
+                    onStatusChange={handleLlmsStatusChange}
+                  />
+                </div>
+
+                {/* 2c. AI.txt Configuration Card */}
+                <div className="lg:col-span-2">
+                  <AiTxtConfigCard
+                    onNotify={showNotification}
+                    syncKey={seoSyncKey}
+                    onStatusChange={handleAiStatusChange}
+                  />
+                </div>
+
                 {/* 3. Google Search Console Card */}
                 <div className="p-6 rounded-3xl bg-slate-50/80 border border-slate-200 flex flex-col gap-5 shadow-2xs">
                   <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
@@ -2861,40 +2942,76 @@ export default function AdminSettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">Crawler Access (Robots.txt)</span>
-                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${seoIndexingActive ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
-                      {seoIndexingActive ? 'Passed' : 'Blocked'}
+                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${seoIndexingActive ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+                      {seoIndexingActive ? 'Passed' : 'Disabled (NoIndex)'}
                     </span>
                   </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">XML Sitemap Endpoint</span>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                      Passed (/sitemap.xml)
+                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${seoIndexingActive ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+                      {seoIndexingActive ? 'Passed (/sitemap.xml)' : 'Disabled (NoIndex)'}
                     </span>
                   </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">LLMs.txt Endpoint</span>
+                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${
+                      !seoIndexingActive
+                        ? 'bg-red-100 text-red-800'
+                        : llmsTxtStatus.enabled
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {!seoIndexingActive
+                        ? 'Disabled (NoIndex)'
+                        : llmsTxtStatus.enabled
+                          ? 'Enabled (/llms.txt)'
+                          : 'Disabled'}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">AI.txt Endpoint</span>
+                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${
+                      aiTxtStatus.migrationRequired
+                        ? 'bg-amber-100 text-amber-800'
+                        : !seoIndexingActive
+                          ? 'bg-red-100 text-red-800'
+                          : aiTxtStatus.enabled
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {aiTxtStatus.migrationRequired
+                        ? 'Migration Required'
+                        : !seoIndexingActive
+                          ? 'Disabled (NoIndex)'
+                          : aiTxtStatus.enabled
+                            ? 'Enabled (/ai.txt)'
+                            : 'Disabled'}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">Canonical Site URL</span>
-                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800`}>
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
                       {seoData.siteEnvironment === 'production' ? 'Production' : 'Staging'}
                     </span>
                   </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">Google Search Console</span>
-                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${seoData.googleSearchConsoleCode ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${seoData.googleSearchConsoleCode ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                       {seoData.googleSearchConsoleCode ? 'Tag Injected' : 'Not Connected'}
                     </span>
                   </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">Google Analytics 4 (GA4)</span>
-                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${seoData.googleAnalyticsId && (seoData.googleAnalyticsEnabled ?? true) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
+                    <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${seoData.googleAnalyticsId && (seoData.googleAnalyticsEnabled ?? true) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                       {seoData.googleAnalyticsId && (seoData.googleAnalyticsEnabled ?? true) ? 'Active' : 'Inactive'}
                     </span>
                   </div>
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">HTTPS Protocol</span>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
                       Enforced (HTTPS)
                     </span>
                   </div>
