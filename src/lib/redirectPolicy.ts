@@ -36,6 +36,32 @@ export function validRedirectRule(source: unknown, destination: unknown, code: n
     REDIRECT_CODES.some(c => c === code)
   );
 }
+export function createsRedirectLoop(rules: { sourcePath: string; destinationPath: string }[], source: string, destination: string) {
+  const normalizedSource = normalizeRedirectPath(source).toLowerCase();
+  const normalizedDestination = normalizeRedirectTarget(destination).toLowerCase();
+  if (normalizedSource === normalizedDestination) return true;
+  if (isExternalHttpUrl(destination)) return false;
+
+  const map = new Map<string, string>();
+  for (const rule of rules) {
+    const from = normalizeRedirectPath(rule.sourcePath).toLowerCase();
+    const to = normalizeRedirectTarget(rule.destinationPath).toLowerCase();
+    if (from !== normalizedSource && !isExternalHttpUrl(rule.destinationPath)) {
+      map.set(from, to);
+    }
+  }
+
+  let current = normalizedDestination;
+  const visited = new Set<string>([normalizedSource]);
+  while (current) {
+    if (visited.has(current)) return true;
+    visited.add(current);
+    const next = map.get(current);
+    if (!next) return false;
+    current = next;
+  }
+  return false;
+}
 export function createsRedirectChain(rules: { sourcePath: string; destinationPath: string }[], source: string, destination: string) {
   if (source === destination) return true;
   const normalizedSource = normalizeRedirectPath(source).toLowerCase();

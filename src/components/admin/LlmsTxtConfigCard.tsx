@@ -711,13 +711,12 @@ export default function LlmsTxtConfigCard({
               id="llms-max-links"
               type="number"
               min={1}
-              max={1000}
               disabled={permissionDenied}
               value={draft.maxLinksPerSection}
               onChange={(e) =>
                 setDraft({
                   ...draft,
-                  maxLinksPerSection: Math.min(100, Math.max(1, Number(e.target.value) || 1)),
+                  maxLinksPerSection: Math.max(1, Math.round(Number(e.target.value) || 1)),
                 })
               }
               className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-semibold text-slate-800 outline-none focus:border-primary"

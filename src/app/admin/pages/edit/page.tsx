@@ -404,6 +404,8 @@ const SECTION_CATALOG: SectionCategory[] = [
 
       { type: 'Text Block (Rich Text)', description: 'Free-form rich text editor block for long-form content.', pages: ['Any Page'] },
 
+      { type: 'HTML Widget', description: 'WordPress-style Custom HTML widget. Paste raw HTML, CSS, iframes, or embed snippets — rendered as HTML on the frontend (never as raw tags).', pages: ['Any Page'] },
+
       { type: 'Elegant Text Content', description: 'Two-column section with text on the left, an image on the right, and an optional button.', pages: ['Any Page'] },
 
       { type: 'Elegant Video Section', description: 'Two-column section with text on the left, a YouTube or uploaded MP4 video on the right, and an optional button.', pages: ['Any Page'] },
@@ -1741,6 +1743,24 @@ function PageBuilderContent() {
       defaultData = {
 
         content: '<p>Start writing your content here...</p>',
+
+      };
+
+    } else if (type === 'HTML Widget') {
+
+      defaultData = {
+
+        label: '',
+
+        html: '',
+
+        container: 'contained',
+
+        paddingY: 'none',
+
+        bgMain: '#ffffff',
+
+        bgInside: '#ffffff',
 
       };
 
@@ -5218,7 +5238,7 @@ function PageBuilderContent() {
                               </div>
                             )}
 
-                            {sec.type !== 'Banner Logo' && sec.type !== 'Latest Blogs Grid' && sec.type !== 'Blog Posts Carousel' && sec.type !== 'Testimonials' && sec.type !== 'Hajj Services Grid' && sec.type !== 'Elegant Text Content' && sec.type !== 'Elegant Video Section' && sec.type !== 'Video Grid' && sec.type !== 'Pilgrimage Offers & Quick Links' && sec.type !== 'Text Block (Rich Text)' && sec.type !== 'Packages Content (Rich Text)' && sec.type !== 'Plan Your Own Package Form' && sec.type !== 'Flight Enquiry Form' && sec.type !== 'Hajj 2027 Registration Form' && sec.type !== 'YOSR Al Mashaer Hajj Form' && sec.type !== 'Umrah Enquiry 2026-27 Form' && !['Package Detail Blocks', 'Package Flight Details', 'Package Hotel Details', 'Package Occupancy Prices', 'Package Inclusions', 'Package Detail Gallery'].includes(sec.type) && (
+                            {sec.type !== 'Banner Logo' && sec.type !== 'Latest Blogs Grid' && sec.type !== 'Blog Posts Carousel' && sec.type !== 'Testimonials' && sec.type !== 'Hajj Services Grid' && sec.type !== 'Elegant Text Content' && sec.type !== 'Elegant Video Section' && sec.type !== 'Video Grid' && sec.type !== 'Pilgrimage Offers & Quick Links' && sec.type !== 'Text Block (Rich Text)' && sec.type !== 'HTML Widget' && sec.type !== 'Packages Content (Rich Text)' && sec.type !== 'Plan Your Own Package Form' && sec.type !== 'Flight Enquiry Form' && sec.type !== 'Hajj 2027 Registration Form' && sec.type !== 'YOSR Al Mashaer Hajj Form' && sec.type !== 'Umrah Enquiry 2026-27 Form' && !['Package Detail Blocks', 'Package Flight Details', 'Package Hotel Details', 'Package Occupancy Prices', 'Package Inclusions', 'Package Detail Gallery'].includes(sec.type) && (
 
                               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">
 
@@ -8869,6 +8889,236 @@ function PageBuilderContent() {
                                 <p className="text-[10px] text-gray-500 m-0">
 
                                   Content is saved as HTML and rendered on the frontend with your site&apos;s prose styles.
+
+                                </p>
+
+                              </div>
+
+                            )}
+
+                            {sec.type === 'HTML Widget' && (
+
+                              <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3 mt-1">
+
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+
+                                  <span className="text-[11px] font-extrabold text-primary uppercase tracking-wider">
+
+                                    &lt;/&gt; Custom HTML Widget
+
+                                  </span>
+
+                                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+
+                                    Rendered as HTML on frontend (tags hidden)
+
+                                  </span>
+
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+                                  <div>
+
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+
+                                      Admin Label (Optional)
+
+                                    </label>
+
+                                    <input
+
+                                      type="text"
+
+                                      value={sec.data?.label || ''}
+
+                                      onChange={(e) => updateSectionData(sec.id, 'label', e.target.value)}
+
+                                      placeholder="e.g. Trustpilot Embed"
+
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 outline-none focus:border-primary"
+
+                                    />
+
+                                  </div>
+
+                                  <div>
+
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+
+                                      Container Width
+
+                                    </label>
+
+                                    <select
+
+                                      value={sec.data?.container || 'contained'}
+
+                                      onChange={(e) => updateSectionData(sec.id, 'container', e.target.value)}
+
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 outline-none focus:border-primary"
+
+                                    >
+
+                                      <option value="contained">Contained (Max Width)</option>
+
+                                      <option value="full">Full Width (100%)</option>
+
+                                    </select>
+
+                                  </div>
+
+                                  <div>
+
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+
+                                      Vertical Spacing
+
+                                    </label>
+
+                                    <select
+
+                                      value={sec.data?.paddingY || 'none'}
+
+                                      onChange={(e) => updateSectionData(sec.id, 'paddingY', e.target.value)}
+
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 outline-none focus:border-primary"
+
+                                    >
+
+                                      <option value="none">None</option>
+
+                                      <option value="sm">Small</option>
+
+                                      <option value="md">Medium</option>
+
+                                      <option value="lg">Large</option>
+
+                                    </select>
+
+                                  </div>
+
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                                  <div>
+
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+
+                                      BG Main (Outer Section)
+
+                                    </label>
+
+                                    <div className="flex items-center gap-2">
+
+                                      <input
+
+                                        type="color"
+
+                                        value={/^#[0-9a-fA-F]{6}$/.test(sec.data?.bgMain || '') ? (sec.data?.bgMain ?? '#ffffff') : '#ffffff'}
+
+                                        onChange={(e) => updateSectionData(sec.id, 'bgMain', e.target.value)}
+
+                                        className="w-10 h-9 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5 shrink-0"
+
+                                        aria-label="BG Main color picker"
+
+                                      />
+
+                                      <input
+
+                                        type="text"
+
+                                        value={sec.data?.bgMain ?? '#ffffff'}
+
+                                        onChange={(e) => updateSectionData(sec.id, 'bgMain', e.target.value)}
+
+                                        placeholder="#ffffff"
+
+                                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-primary"
+
+                                      />
+
+                                    </div>
+
+                                  </div>
+
+                                  <div>
+
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+
+                                      BG Inside (Center Content)
+
+                                    </label>
+
+                                    <div className="flex items-center gap-2">
+
+                                      <input
+
+                                        type="color"
+
+                                        value={/^#[0-9a-fA-F]{6}$/.test(sec.data?.bgInside || '') ? (sec.data?.bgInside ?? '#ffffff') : '#ffffff'}
+
+                                        onChange={(e) => updateSectionData(sec.id, 'bgInside', e.target.value)}
+
+                                        className="w-10 h-9 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5 shrink-0"
+
+                                        aria-label="BG Inside color picker"
+
+                                      />
+
+                                      <input
+
+                                        type="text"
+
+                                        value={sec.data?.bgInside ?? '#ffffff'}
+
+                                        onChange={(e) => updateSectionData(sec.id, 'bgInside', e.target.value)}
+
+                                        placeholder="#ffffff"
+
+                                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-primary"
+
+                                      />
+
+                                    </div>
+
+                                  </div>
+
+                                </div>
+
+                                <div>
+
+                                  <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+
+                                    HTML Code
+
+                                  </label>
+
+                                  <textarea
+
+                                    value={sec.data?.html || ''}
+
+                                    onChange={(e) => updateSectionData(sec.id, 'html', e.target.value)}
+
+                                    rows={10}
+
+                                    spellCheck={false}
+
+                                    placeholder={'<div class="my-widget">\n  <!-- Paste HTML, CSS, iframe, or script embed here -->\n</div>'}
+
+                                    style={{ color: '#ffffff', caretColor: '#ffffff' }}
+
+                                    className="w-full p-3 rounded-xl border border-slate-300 bg-slate-950 text-white placeholder:text-slate-400 font-mono text-xs leading-relaxed outline-none focus:border-primary resize-y"
+
+                                  />
+
+                                </div>
+
+                                <p className="text-[10px] text-gray-500 m-0">
+
+                                  Enter pure HTML, &lt;style&gt;, &lt;iframe&gt;, or &lt;script&gt; code — just like the WordPress Custom HTML widget. Only the rendered output appears on the live page; raw HTML tags are never shown to visitors.
 
                                 </p>
 

@@ -54,6 +54,7 @@ import { Switch } from '@/components/ui/switch';
 import ConfirmModal, { ConfirmModalConfig } from '@/components/ui/ConfirmModal';
 import LlmsTxtConfigCard from '@/components/admin/LlmsTxtConfigCard';
 import AiTxtConfigCard from '@/components/admin/AiTxtConfigCard';
+import HtaccessConfigCard from '@/components/admin/HtaccessConfigCard';
 import GlassNotificationModal from '@/components/ui/GlassNotificationModal';
 import ModalPortal from '@/components/ui/ModalPortal';
 import {
@@ -1319,7 +1320,7 @@ export default function AdminSettingsPage() {
         )}
 
         {activeTab === 'header-footer' && (
-          <div className="flex justify-between items-center">
+          <div className="sticky top-0 z-30 flex justify-between items-center bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs">
             <div className="flex gap-2.5">
               <button
                 onClick={() => setSubTab('header')}
@@ -2445,7 +2446,7 @@ export default function AdminSettingsPage() {
           {activeTab === 'seo' && (
             <div className="flex flex-col gap-6">
               {/* Header Bar */}
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 pb-3">
+              <div className="sticky top-0 z-30 -mx-5 -mt-5 px-5 py-4 bg-white/95 backdrop-blur-sm flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-200/80 rounded-t-2xl shadow-2xs">
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900 m-0 flex items-center gap-2">
                     <Search className="w-5 h-5 text-primary" /> SEO Intelligence &amp; Search Engine Indexing
@@ -2814,6 +2815,11 @@ export default function AdminSettingsPage() {
                   />
                 </div>
 
+                {/* 2d. .htaccess Configuration Card */}
+                <div className="lg:col-span-2">
+                  <HtaccessConfigCard onNotify={showNotification} />
+                </div>
+
                 {/* 3. Google Search Console Card */}
                 <div className="p-6 rounded-3xl bg-slate-50/80 border border-slate-200 flex flex-col gap-5 shadow-2xs">
                   <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
@@ -3048,7 +3054,7 @@ export default function AdminSettingsPage() {
           {/* ================= TAB 3: SITE IDENTITY (Exact Template Match) ================= */}
           {activeTab === 'identity' && (
             <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="sticky top-0 z-30 -mx-5 -mt-5 px-5 py-4 bg-white/95 backdrop-blur-sm flex justify-between items-center border-b border-slate-200/80 rounded-t-2xl shadow-2xs">
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900 m-0">Site Identity</h2>
                   <p className="text-xs text-gray-500 m-0 mt-0.5">Manage your website&apos;s core branding and metadata.</p>
@@ -3231,7 +3237,7 @@ export default function AdminSettingsPage() {
           {/* ================= TAB 4: SHARE TOOLS (Exact Template Match) ================= */}
           {activeTab === 'share' && (
             <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="sticky top-0 z-30 -mx-5 -mt-5 px-5 py-4 bg-white/95 backdrop-blur-sm flex justify-between items-center border-b border-slate-200/80 rounded-t-2xl shadow-2xs">
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900 m-0">Share Tools</h2>
                   <p className="text-xs text-gray-500 m-0 mt-0.5">Configure the global floating share sidebar for your website.</p>
@@ -4061,7 +4067,7 @@ export default function AdminSettingsPage() {
           {/* ================= TAB 6: LOGIN AUTH SETTINGS ================= */}
           {activeTab === 'auth' && (
             <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="sticky top-0 z-30 -mx-5 -mt-5 px-5 py-4 bg-white/95 backdrop-blur-sm flex justify-between items-center border-b border-slate-200/80 rounded-t-2xl shadow-2xs">
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900 m-0">Login Authentication UI Settings</h2>
                   <p className="text-xs text-gray-500 m-0 mt-0.5">
@@ -4200,7 +4206,7 @@ export default function AdminSettingsPage() {
           {/* ================= TAB 7: DISCLAIMER POPUP SETTINGS ================= */}
           {activeTab === 'popup' && (
             <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="sticky top-0 z-30 -mx-5 -mt-5 px-5 py-4 bg-white/95 backdrop-blur-sm flex justify-between items-center border-b border-slate-200/80 rounded-t-2xl shadow-2xs">
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900 m-0 flex items-center gap-2">
                     <span>🚩</span> Disclaimer Popup Settings
@@ -4300,7 +4306,7 @@ export default function AdminSettingsPage() {
           {/* ================= TAB 8: GLOBAL CSS OVERRIDES ================= */}
           {activeTab === 'css' && (
             <div className="flex flex-col gap-6">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="sticky top-0 z-30 -mx-5 -mt-5 px-5 py-4 bg-white/95 backdrop-blur-sm flex justify-between items-center border-b border-slate-200/80 rounded-t-2xl shadow-2xs">
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900 m-0 flex items-center gap-2">
                     <span>🎨</span> Global CSS Overrides
@@ -4338,7 +4344,7 @@ export default function AdminSettingsPage() {
           {activeTab === 'forms' && (
             <div className="flex flex-col gap-6">
               {/* FORMS MANAGEMENT Header with Universal Save Form Button */}
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
+              <div className="sticky top-0 z-30 -mx-5 -mt-5 px-5 py-4 bg-white/95 backdrop-blur-sm flex items-center justify-between border-b border-slate-200/80 rounded-t-2xl shadow-2xs">
                 <div>
                   <span className="text-2xl font-serif font-extrabold text-slate-900 m-0 flex items-center gap-2">
                     FORMS MANAGEMENT

@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { db } from '@/db';
 import { redirectRules, notFoundHits } from '@/db/schema';
 import { requireAdmin } from '@/lib/requireAdmin';
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { logAdminActivityAction } from '@/actions/activityActions';
 import { writeBackendLog, databaseErrorCode } from '@/lib/backendLogger';
@@ -13,7 +13,7 @@ import {
   normalizeRedirectPath as normalizeTrackedPath,
   normalizeRedirectTarget,
   validRedirectRule,
-  createsRedirectChain,
+  createsRedirectLoop,
 } from '@/lib/redirectPolicy';
 import { isOccupiedLivePath, isFinalLiveDestination } from '@/lib/redirectRouting';
 
@@ -89,7 +89,7 @@ async function validateRule(sourcePath: string, destinationPath: string, httpCod
   if (await isOccupiedLivePath(sourcePath)) return 'This source belongs to an existing public route. Move or unpublish it first.';
   if (!(await isFinalLiveDestination(destinationPath))) return 'Destination must be a published final URL, not an alias or missing page.';
   const rules = await db.select().from(redirectRules).where(and(eq(redirectRules.status, 'active'), isNull(redirectRules.deletedAt)));
-  if (createsRedirectChain(rules.filter(r => r.id !== id), sourcePath, destinationPath)) return 'Redirect would create an incoming or outgoing chain or loop. Use the final URL.';
+  if (createsRedirectLoop(rules.filter(r => r.id !== id), sourcePath, destinationPath)) return 'Redirect would create an infinite redirect loop. Use a different final URL.';
   return null;
 }
 async function findRule(id: number) {
@@ -114,13 +114,34 @@ export async function saveRedirectAction(raw: {id?:number; sourcePath:string; de
     if (raw.id) {
       await db.update(redirectRules).set({sourcePath,destinationPath,httpCode:raw.httpCode,notes,updatedAt:new Date()}).where(and(eq(redirectRules.id,raw.id),isNull(redirectRules.deletedAt)));
     } else {
-      // Check if an archived (soft-deleted) rule exists for sourcePath and restore it instead of failing on UNIQUE key
-      const [archived] = await db.select({ id: redirectRules.id }).from(redirectRules)
-        .where(and(eq(redirectRules.sourcePath, sourcePath), isNotNull(redirectRules.deletedAt))).limit(1);
-      if (archived) {
-        await db.update(redirectRules).set({ destinationPath, httpCode: raw.httpCode, notes, status: 'active', deletedAt: null, updatedAt: new Date() }).where(eq(redirectRules.id, archived.id));
+      // Match any existing row for this normalized source path (case-insensitive, trailing-slash agnostic)
+      const [existing] = await db
+        .select({
+          id: redirectRules.id,
+          sourcePath: redirectRules.sourcePath,
+          destinationPath: redirectRules.destinationPath,
+          status: redirectRules.status,
+          deletedAt: redirectRules.deletedAt,
+        })
+        .from(redirectRules)
+        .where(
+          sql`LOWER(COALESCE(NULLIF(TRIM(TRAILING '/' FROM ${redirectRules.sourcePath}), ''), '/')) = ${sourcePath.toLowerCase()}`
+        )
+        .limit(1);
+
+      if (existing?.deletedAt) {
+        await db
+          .update(redirectRules)
+          .set({ sourcePath, destinationPath, httpCode: raw.httpCode, notes, status: 'active', deletedAt: null, updatedAt: new Date() })
+          .where(eq(redirectRules.id, existing.id));
+      } else if (existing) {
+        const stateLabel = existing.status === 'disabled' ? 'disabled' : 'active';
+        return {
+          success: false,
+          error: `A ${stateLabel} redirect rule already exists for "${existing.sourcePath}" → "${existing.destinationPath}". Edit${existing.status === 'disabled' ? ' or enable' : ''} that rule instead.`,
+        };
       } else {
-        await db.insert(redirectRules).values({sourcePath,destinationPath,httpCode:raw.httpCode,notes});
+        await db.insert(redirectRules).values({ sourcePath, destinationPath, httpCode: raw.httpCode, notes });
       }
     }
     if (previous && previous.sourcePath !== sourcePath) await syncHit(previous.sourcePath, false);
@@ -130,9 +151,13 @@ export async function saveRedirectAction(raw: {id?:number; sourcePath:string; de
     revalidatePath('/admin/redirects');
     return {success:true};
   } catch (err) {
-    console.error('Redirect save failed',err);
-    await writeBackendLog({ severity: 'error', category: 'Redirects', source: 'redirectActions.saveRedirectAction', message: `Save redirect failed (${databaseErrorCode(err)})` });
-    return {success:false,error:'Could not save redirect. Source path may already exist.'};
+    console.error('Redirect save failed', err);
+    const code = databaseErrorCode(err);
+    await writeBackendLog({ severity: 'error', category: 'Redirects', source: 'redirectActions.saveRedirectAction', message: `Save redirect failed (${code})` });
+    if (code === 'ER_DUP_ENTRY') {
+      return { success: false, error: `A redirect rule already exists for "${sourcePath}". Edit or enable the existing rule instead.` };
+    }
+    return { success: false, error: `Could not save redirect (${code || 'DB_ERROR'}). Check Admin → Backend Logs for details.` };
   }
 }
 export async function disableRedirectAction(id:number) {

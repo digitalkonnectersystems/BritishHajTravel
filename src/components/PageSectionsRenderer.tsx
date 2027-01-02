@@ -50,6 +50,7 @@ import SafeRichText from '@/components/SafeRichText';
 import ElegantTextSection from '@/components/ElegantTextSection';
 import ElegantVideoSection from '@/components/ElegantVideoSection';
 import PilgrimageOffersSection from '@/components/PilgrimageOffersSection';
+import HtmlWidgetSection from '@/components/HtmlWidgetSection';
 import HotelDirectorySection from '@/components/HotelDirectorySection';
 import PlanYourOwnPackageSection from '@/components/PlanYourOwnPackageSection';
 import FlightEnquirySection from '@/components/FlightEnquirySection';
@@ -635,6 +636,10 @@ export default function PageSectionsRenderer({ sections, pageData, initialPackag
 
         if (sec.type === "Banner 4 Grids") {
           return <Banner4GridsSection key={idx} data={sec.data || {}} isInnerBanner={pageData?.slug !== '/'} />;
+        }
+
+        if (sec.type === 'HTML Widget') {
+          return <HtmlWidgetSection key={sec.id || idx} data={sec.data || {}} />;
         }
 
         if (process.env.NODE_ENV !== 'production') {

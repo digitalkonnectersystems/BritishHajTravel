@@ -122,7 +122,7 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
 export function normalizeLlmsTxtConfig(input?: Partial<LlmsTxtConfig> | null): LlmsTxtConfig {
   const src = input && typeof input === 'object' ? input : {};
   const maxLinks = Number.isFinite(Number(src.maxLinksPerSection))
-    ? Math.min(100, Math.max(1, Math.round(Number(src.maxLinksPerSection))))
+    ? Math.max(1, Math.round(Number(src.maxLinksPerSection)))
     : DEFAULT_LLMS_TXT_CONFIG.maxLinksPerSection;
 
   return {
