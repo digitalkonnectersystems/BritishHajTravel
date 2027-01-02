@@ -33,6 +33,7 @@ import AdminPackageDetailModal from '@/components/admin/AdminPackageDetailModal'
 import { uploadFile, uploadFileToFtp, generateAutoAltText } from '@/lib/uploadClient';
 
 import SeoCenterModal from '@/components/admin/SeoCenterModal';
+import PdfEmbedEditorFields from '@/components/admin/PdfEmbedEditorFields';
 
 import TiptapEditor from '@/components/admin/TiptapEditor';
 import PackageHotelCardsEditor from '@/components/admin/PackageHotelCardsEditor';
@@ -405,6 +406,8 @@ const SECTION_CATALOG: SectionCategory[] = [
       { type: 'Text Block (Rich Text)', description: 'Free-form rich text editor block for long-form content.', pages: ['Any Page'] },
 
       { type: 'HTML Widget', description: 'WordPress-style Custom HTML widget. Paste raw HTML, CSS, iframes, or embed snippets — rendered as HTML on the frontend (never as raw tags).', pages: ['Any Page'] },
+
+      { type: 'PDF Embed Preview', description: 'Inline PDF viewer with optional eyebrow, heading, alignment (Left or Center), and Media Library or direct URL source.', pages: ['Any Page'] },
 
       { type: 'Elegant Text Content', description: 'Two-column section with text on the left, an image on the right, and an optional button.', pages: ['Any Page'] },
 
@@ -1761,6 +1764,30 @@ function PageBuilderContent() {
         bgMain: '#ffffff',
 
         bgInside: '#ffffff',
+
+      };
+
+    } else if (type === 'PDF Embed Preview') {
+
+      defaultData = {
+
+        subheading: '',
+
+        title: '',
+
+        alignment: 'left',
+
+        sourceType: 'media',
+
+        mediaUrl: '',
+
+        mediaName: '',
+
+        externalUrl: '',
+
+        heightPx: 700,
+
+        container: 'contained',
 
       };
 
@@ -5238,7 +5265,7 @@ function PageBuilderContent() {
                               </div>
                             )}
 
-                            {sec.type !== 'Banner Logo' && sec.type !== 'Latest Blogs Grid' && sec.type !== 'Blog Posts Carousel' && sec.type !== 'Testimonials' && sec.type !== 'Hajj Services Grid' && sec.type !== 'Elegant Text Content' && sec.type !== 'Elegant Video Section' && sec.type !== 'Video Grid' && sec.type !== 'Pilgrimage Offers & Quick Links' && sec.type !== 'Text Block (Rich Text)' && sec.type !== 'HTML Widget' && sec.type !== 'Packages Content (Rich Text)' && sec.type !== 'Plan Your Own Package Form' && sec.type !== 'Flight Enquiry Form' && sec.type !== 'Hajj 2027 Registration Form' && sec.type !== 'YOSR Al Mashaer Hajj Form' && sec.type !== 'Umrah Enquiry 2026-27 Form' && !['Package Detail Blocks', 'Package Flight Details', 'Package Hotel Details', 'Package Occupancy Prices', 'Package Inclusions', 'Package Detail Gallery'].includes(sec.type) && (
+                            {sec.type !== 'Banner Logo' && sec.type !== 'Latest Blogs Grid' && sec.type !== 'Blog Posts Carousel' && sec.type !== 'Testimonials' && sec.type !== 'Hajj Services Grid' && sec.type !== 'Elegant Text Content' && sec.type !== 'Elegant Video Section' && sec.type !== 'Video Grid' && sec.type !== 'Pilgrimage Offers & Quick Links' && sec.type !== 'Text Block (Rich Text)' && sec.type !== 'HTML Widget' && sec.type !== 'PDF Embed Preview' && sec.type !== 'Packages Content (Rich Text)' && sec.type !== 'Plan Your Own Package Form' && sec.type !== 'Flight Enquiry Form' && sec.type !== 'Hajj 2027 Registration Form' && sec.type !== 'YOSR Al Mashaer Hajj Form' && sec.type !== 'Umrah Enquiry 2026-27 Form' && !['Package Detail Blocks', 'Package Flight Details', 'Package Hotel Details', 'Package Occupancy Prices', 'Package Inclusions', 'Package Detail Gallery'].includes(sec.type) && (
 
                               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">
 
@@ -9127,6 +9154,13 @@ function PageBuilderContent() {
                             )}
 
 
+
+                            {sec.type === 'PDF Embed Preview' && (
+                              <PdfEmbedEditorFields
+                                data={sec.data || {}}
+                                onChange={(field, value) => updateSectionData(sec.id, field, value)}
+                              />
+                            )}
 
                             {(sec.type === 'Accreditations Bar' || sec.type === 'Badges Cards') && (
 

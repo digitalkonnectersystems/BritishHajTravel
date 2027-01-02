@@ -26,7 +26,7 @@ const PADDING_CLASS: Record<NonNullable<HtmlWidgetData['paddingY']>, string> = {
 export default function HtmlWidgetSection({ data }: { data?: HtmlWidgetData }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const html = typeof data?.html === 'string' ? data.html : '';
-  const container = data?.container === 'full' ? 'w-full' : 'mx-auto max-w-[1068px]';
+  const container = data?.container === 'full' ? 'w-full' : 'mx-auto max-w-[1360px] px-4';
   const paddingClass = PADDING_CLASS[data?.paddingY || 'none'];
   const bgMain = typeof data?.bgMain === 'string' && data.bgMain.trim() ? data.bgMain.trim() : '#ffffff';
   const bgInside = typeof data?.bgInside === 'string' && data.bgInside.trim() ? data.bgInside.trim() : '#ffffff';

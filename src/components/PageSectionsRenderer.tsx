@@ -51,6 +51,7 @@ import ElegantTextSection from '@/components/ElegantTextSection';
 import ElegantVideoSection from '@/components/ElegantVideoSection';
 import PilgrimageOffersSection from '@/components/PilgrimageOffersSection';
 import HtmlWidgetSection from '@/components/HtmlWidgetSection';
+import PdfEmbedSection from '@/components/PdfEmbedSection';
 import HotelDirectorySection from '@/components/HotelDirectorySection';
 import PlanYourOwnPackageSection from '@/components/PlanYourOwnPackageSection';
 import FlightEnquirySection from '@/components/FlightEnquirySection';
@@ -201,7 +202,7 @@ export default function PageSectionsRenderer({ sections, pageData, initialPackag
           }
 
           return (
-            <section key={idx} className="section-rich p-4 md:p-6 max-w-[1400px] mx-auto w-full">
+            <section key={idx} className="section-rich p-4 md:p-6 max-w-[1360px] mx-auto w-full">
               <SafeRichText html={content} className="max-w-none text-sm leading-relaxed" />
             </section>
           );
@@ -640,6 +641,10 @@ export default function PageSectionsRenderer({ sections, pageData, initialPackag
 
         if (sec.type === 'HTML Widget') {
           return <HtmlWidgetSection key={sec.id || idx} data={sec.data || {}} />;
+        }
+
+        if (sec.type === 'PDF Embed Preview') {
+          return <PdfEmbedSection key={sec.id || idx} data={sec.data || {}} />;
         }
 
         if (process.env.NODE_ENV !== 'production') {

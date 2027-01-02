@@ -36,7 +36,7 @@ export default function FaqSection({ data = {} }: FaqSectionProps) {
 
   return (
     <section className="bg-white px-4 py-6 md:py-10">
-      <div className="mx-auto max-w-[1068px]">
+      <div className="mx-auto max-w-[1360px] px-4">
         {(data.eyebrow || data.title || data.description) && (
           <div className="mx-auto mb-9 max-w-3xl text-center">
             {data.eyebrow && (

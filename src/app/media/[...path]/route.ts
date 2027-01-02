@@ -31,6 +31,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       mov: 'video/quicktime',
     };
     const contentType = mimeTypes[ext] || 'application/octet-stream';
+    const isPdf = ext === 'pdf';
+    const safeFilename = path.basename(filePath).replace(/["\r\n]/g, '_');
+
+    const buildHeaders = (cacheControl: string): Record<string, string> => {
+      const headers: Record<string, string> = {
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Type': contentType,
+        'Cache-Control': cacheControl,
+      };
+      if (isPdf) {
+        headers['Content-Disposition'] = `inline; filename="${safeFilename}"`;
+        headers['Accept-Ranges'] = 'bytes';
+      } else {
+        headers['Content-Security-Policy'] = "default-src 'none'; sandbox";
+      }
+      return headers;
+    };
 
     // 1. Persistent shared media root (can survive Hostinger rebuilds).
     const storageRoot = process.env.MEDIA_STORAGE_ROOT
@@ -40,12 +57,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (fsSync.existsSync(candidatePath1)) {
       const fileBuffer = await fs.readFile(candidatePath1);
       return new NextResponse(new Uint8Array(fileBuffer), {
-        headers: {
-          'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; sandbox",
-          'Content-Type': contentType,
-          'Cache-Control': 'public, no-cache, must-revalidate',
-        },
+        headers: buildHeaders('public, no-cache, must-revalidate'),
       });
     }
 
@@ -53,20 +65,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const releaseFile = path.join(process.cwd(), 'public', 'images_BHT', filePath);
     if (releaseFile !== candidatePath1 && fsSync.existsSync(releaseFile)) {
       const fileBuffer = await fs.readFile(releaseFile);
-      return new NextResponse(new Uint8Array(fileBuffer), { headers: { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Type': contentType, 'Cache-Control': 'public, max-age=3600' } });
+      return new NextResponse(new Uint8Array(fileBuffer), {
+        headers: buildHeaders('public, max-age=3600'),
+      });
     }
 
-    // 4. Check in public/media/
+    // 3. Check in public/media/
     const candidatePath2 = path.join(process.cwd(), 'public', 'media', filePath);
     if (fsSync.existsSync(candidatePath2)) {
       const fileBuffer = await fs.readFile(candidatePath2);
       return new NextResponse(new Uint8Array(fileBuffer), {
-        headers: {
-          'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; sandbox",
-          'Content-Type': contentType,
-          'Cache-Control': 'public, no-cache, must-revalidate',
-        },
+        headers: buildHeaders('public, no-cache, must-revalidate'),
       });
     }
 
@@ -75,12 +84,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (fsSync.existsSync(candidatePath3)) {
       const fileBuffer = await fs.readFile(candidatePath3);
       return new NextResponse(new Uint8Array(fileBuffer), {
-        headers: {
-          'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; sandbox",
-          'Content-Type': contentType,
-          'Cache-Control': 'public, no-cache, must-revalidate',
-        },
+        headers: buildHeaders('public, no-cache, must-revalidate'),
       });
     }
 

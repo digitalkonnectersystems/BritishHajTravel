@@ -40,6 +40,7 @@ const SUBFOLDER_ALIASES: Record<string, string> = {
 };
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB image/document limit
+const MAX_PDF_SIZE_BYTES = 30 * 1024 * 1024; // 30MB PDF limit
 const MAX_VIDEO_SIZE_BYTES = 100 * 1024 * 1024;
 
 function isValidSubfolder(value: string) {
@@ -107,13 +108,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const maxFileSize = isVideo ? MAX_VIDEO_SIZE_BYTES : MAX_FILE_SIZE_BYTES;
+    const isPdf = cleanExt === '.pdf';
+    const maxFileSize = isVideo ? MAX_VIDEO_SIZE_BYTES : isPdf ? MAX_PDF_SIZE_BYTES : MAX_FILE_SIZE_BYTES;
+    const maxFileSizeLabel = isVideo ? '100MB' : isPdf ? '30MB' : '10MB';
     if (file.size === 0) {
       return NextResponse.json({ success: false, error: 'Empty file cannot be uploaded' }, { status: 400 });
     }
     if (file.size > maxFileSize) {
       return NextResponse.json(
-        { success: false, error: `File size exceeds maximum allowed limit of ${isVideo ? '100MB' : '10MB'}.` },
+        { success: false, error: `File size exceeds maximum allowed limit of ${maxFileSizeLabel}.` },
         { status: 400 }
       );
     }
