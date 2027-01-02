@@ -7171,7 +7171,7 @@ function PageBuilderContent() {
 
                                           <div className="text-[10px] text-gray-500 truncate">
 
-                                            £ ${pkg.startingPrice} • {formatTravelMonth(pkg.month) || pkg.month}
+                                            £{pkg.startingPrice} • {formatTravelMonth(pkg.month) || pkg.month}
 
                                           </div>
 
@@ -7219,6 +7219,94 @@ function PageBuilderContent() {
 
                               </div>
 
+                            )}
+
+                            {sec.type === 'Hajj Packages' && (
+                              <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3 mt-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-[11px] font-extrabold text-primary uppercase tracking-wider">
+                                    ⇄ Hajj Packages Slider Settings
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                                    Active only when 5+ packages are displayed
+                                  </span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                  <div>
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+                                      Slides Per Step (Optional)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={4}
+                                      value={sec.data?.slidesToScroll ?? 1}
+                                      onChange={(e) =>
+                                        updateSectionData(
+                                          sec.id,
+                                          'slidesToScroll',
+                                          Math.max(1, Math.min(4, Math.round(Number(e.target.value) || 1)))
+                                        )
+                                      }
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-primary"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+                                      Slider Speed (ms)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min={100}
+                                      max={10000}
+                                      step={50}
+                                      value={sec.data?.sliderSpeedMs ?? 500}
+                                      onChange={(e) =>
+                                        updateSectionData(
+                                          sec.id,
+                                          'sliderSpeedMs',
+                                          Math.max(100, Math.min(10000, Math.round(Number(e.target.value) || 500)))
+                                        )
+                                      }
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-primary"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[10px] font-extrabold text-gray-500 uppercase tracking-wider mb-1">
+                                      Slider Delay (ms)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={10000}
+                                      step={500}
+                                      value={sec.data?.sliderDelayMs ?? 4000}
+                                      onChange={(e) =>
+                                        updateSectionData(
+                                          sec.id,
+                                          'sliderDelayMs',
+                                          Math.max(0, Math.min(10000, Math.round(Number(e.target.value) || 0)))
+                                        )
+                                      }
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-primary"
+                                    />
+                                  </div>
+                                  <div className="flex flex-col justify-end">
+                                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={sec.data?.sliderLoop !== false}
+                                        onChange={(e) => updateSectionData(sec.id, 'sliderLoop', e.target.checked)}
+                                        className="rounded border-slate-300 text-primary focus:ring-primary"
+                                      />
+                                      Enable Loop
+                                    </label>
+                                  </div>
+                                </div>
+                                <p className="text-[10px] text-gray-500 m-0">
+                                  When 1–4 packages are displayed, slider, loop, and arrows are automatically disabled. Set Slider Delay to <strong>0</strong> to disable auto-sliding.
+                                </p>
+                              </div>
                             )}
 
                             {(sec.type === 'Sold Out Hajj Packages' || sec.type === 'Sold Out Umrah Packages') && (

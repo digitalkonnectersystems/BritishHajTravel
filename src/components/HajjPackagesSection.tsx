@@ -1,6 +1,6 @@
 "use client";
 import { filterSectionPackages } from "@/lib/sectionPackageSelection";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { getPackagesByType, getPackagesByIds } from "@/actions/packageActions";
@@ -83,76 +83,68 @@ export default function HajjPackagesSection({
         .finally(() => setLoading(false));
     }
   }, [data?.packageIds, initialPackages, isHajjListingPage]);
-  // One-card-at-a-time horizontal carousel. All cards retain their React state
-  // when they move, including the independent hotel navigation inside each card.
-  const sliderRef = useRef<HTMLDivElement>(null);
-  const [sliderControls, setSliderControls] = useState({
-    hasOverflow: false,
-    canGoPrevious: false,
-    canGoNext: false,
-  });
+  // Slider activates strictly when 5 or more packages are displayed.
+  // For 1–4 packages, slider, loop, autoplay, and arrows are all disabled.
+  const isSliderEnabled = !loading && visiblePkgs.length >= 5;
+  const sliderLoop = data?.sliderLoop !== false;
+  const slidesToScroll = Math.max(1, Math.min(4, Math.round(Number(data?.slidesToScroll) || 1)));
+  const sliderSpeedMs = Math.max(100, Math.min(10000, Math.round(Number(data?.sliderSpeedMs) || 500)));
+  const rawDelay = data?.sliderDelayMs;
+  const sliderDelayMs =
+    rawDelay === undefined || rawDelay === null || rawDelay === ''
+      ? 4000
+      : Math.max(0, Math.min(10000, Math.round(Number(rawDelay) || 0)));
 
-  const updateSliderControls = useCallback(() => {
-    const slider = sliderRef.current;
-    if (!slider) return;
+  const [visibleCount, setVisibleCount] = useState(4);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
 
-    const maxScroll = Math.max(0, slider.scrollWidth - slider.clientWidth);
-    const hasOverflow = maxScroll > 2;
-    const canGoPrevious = slider.scrollLeft > 2;
-    const canGoNext = slider.scrollLeft < maxScroll - 2;
-    setSliderControls((previous) =>
-      previous.hasOverflow === hasOverflow &&
-        previous.canGoPrevious === canGoPrevious &&
-        previous.canGoNext === canGoNext
-        ? previous
-        : { hasOverflow, canGoPrevious, canGoNext }
-    );
+  // Match responsive breakpoints: 1 (mobile), 2 (md), 4 (xl)
+  useEffect(() => {
+    const updateVisibleCount = () => {
+      const w = window.innerWidth;
+      if (w >= 1280) setVisibleCount(4);
+      else if (w >= 768) setVisibleCount(2);
+      else setVisibleCount(1);
+    };
+    updateVisibleCount();
+    window.addEventListener("resize", updateVisibleCount);
+    return () => window.removeEventListener("resize", updateVisibleCount);
   }, []);
 
+  const maxIndex = Math.max(0, visiblePkgs.length - visibleCount);
+  const hasOverflow = isSliderEnabled && maxIndex > 0;
+  const safeIndex = Math.min(currentIndex, maxIndex);
+  const canGoPrevious = sliderLoop ? hasOverflow : safeIndex > 0;
+  const canGoNext = sliderLoop ? hasOverflow : safeIndex < maxIndex;
+
+  const slidePackages = useCallback(
+    (direction: -1 | 1) => {
+      if (!hasOverflow) return;
+      setCurrentIndex((prev) => {
+        const clamped = Math.min(prev, maxIndex);
+        if (direction === 1) {
+          if (clamped >= maxIndex) return sliderLoop ? 0 : maxIndex;
+          return Math.min(maxIndex, clamped + slidesToScroll);
+        }
+        if (clamped <= 0) return sliderLoop ? maxIndex : 0;
+        return Math.max(0, clamped - slidesToScroll);
+      });
+    },
+    [hasOverflow, maxIndex, sliderLoop, slidesToScroll]
+  );
+
+  // Auto-advance timer (active only when 5+ packages and delay > 0)
   useEffect(() => {
-    if (!isHomepage || loading || visiblePkgs.length === 0) return;
-    const slider = sliderRef.current;
-    if (!slider) return;
+    if (!hasOverflow || sliderDelayMs <= 0 || isPaused) return;
+    const timer = window.setInterval(() => {
+      slidePackages(1);
+    }, sliderDelayMs);
+    return () => window.clearInterval(timer);
+  }, [hasOverflow, sliderDelayMs, isPaused, slidePackages]);
 
-    // Start at the first package when the data set changes.
-    slider.scrollLeft = 0;
-    updateSliderControls();
-
-    // Recompute arrow availability when the number of visible cards changes
-    // (4 on desktop, 2 on tablet, 1 on mobile).
-    if (typeof ResizeObserver !== "undefined") {
-      const resizeObserver = new ResizeObserver(updateSliderControls);
-      resizeObserver.observe(slider);
-      if (slider.firstElementChild) resizeObserver.observe(slider.firstElementChild);
-      return () => resizeObserver.disconnect();
-    }
-
-    window.addEventListener("resize", updateSliderControls);
-    return () => window.removeEventListener("resize", updateSliderControls);
-  }, [loading, visiblePkgs.length, isHomepage, updateSliderControls]);
-
-  const slideOnePackage = (direction: -1 | 1) => {
-    const slider = sliderRef.current;
-    if (!slider || slider.children.length < 2) return;
-
-    // Distance from one card to the next includes the gap. This means one
-    // arrow click always shifts one card, not a page of four cards.
-    const first = slider.children[0] as HTMLElement;
-    const second = slider.children[1] as HTMLElement;
-    const step = second.offsetLeft - first.offsetLeft;
-    if (step <= 0) return;
-
-    const maxScroll = Math.max(0, slider.scrollWidth - slider.clientWidth);
-    const index = Math.round(slider.scrollLeft / step);
-    const nextPosition = Math.min(maxScroll, Math.max(0, (index + direction) * step));
-
-    slider.scrollTo({
-      left: nextPosition,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
-  };
+  const cardWidthPercent = 100 / visibleCount;
+  const translatePercent = safeIndex * cardWidthPercent;
 
   const sectionClass = isHomepage
     ? "py-6 md:py-10 bg-white"
@@ -199,18 +191,34 @@ export default function HajjPackagesSection({
             No Hajj packages added to this section yet.
           </p>
         )}
-        {/* Four visible on desktop, sliding exactly one package per click. */}
+        {/* Smooth transform carousel activates only when 5+ packages exist; 1–4 display in a static grid. */}
         {!loading && visiblePkgs.length > 0 && (
-          <div className="relative">
-            <div
-              ref={isHomepage ? sliderRef : undefined}
-              role={isHomepage ? "region" : undefined}
-              aria-roledescription={isHomepage ? "carousel" : undefined}
-              aria-label="Hajj packages"
-              tabIndex={0}
-              onScroll={isHomepage ? updateSliderControls : undefined}
-              className={isHomepage ? "flex items-stretch gap-5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory xl:gap-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : packageGridClass}
-            >
+          <div
+            className="relative"
+            onMouseEnter={hasOverflow ? () => setIsPaused(true) : undefined}
+            onMouseLeave={hasOverflow ? () => setIsPaused(false) : undefined}
+            onFocusCapture={hasOverflow ? () => setIsPaused(true) : undefined}
+            onBlurCapture={hasOverflow ? () => setIsPaused(false) : undefined}
+          >
+            <div className={isSliderEnabled ? "overflow-hidden -mx-2.5" : undefined}>
+              <div
+                role={isSliderEnabled ? "region" : undefined}
+                aria-roledescription={isSliderEnabled ? "carousel" : undefined}
+                aria-label="Hajj packages"
+                className={
+                  isSliderEnabled
+                    ? "flex items-stretch transition-transform ease-in-out will-change-transform motion-reduce:transition-none"
+                    : packageGridClass
+                }
+                style={
+                  isSliderEnabled
+                    ? {
+                        transform: `translate3d(-${translatePercent}%, 0, 0)`,
+                        transitionDuration: `${sliderSpeedMs}ms`,
+                      }
+                    : undefined
+                }
+              >
               {visiblePkgs.map((pkg: any, idx: number) => {
                 let cd = pkg.cardData || {};
                 if (typeof cd === 'string') {
@@ -346,10 +354,11 @@ export default function HajjPackagesSection({
                 return (
                   <div
                     key={pkg.id ?? `hajj-${idx}`}
-                    role="group"
-                    aria-roledescription="slide"
-                    aria-label={`Package ${idx + 1} of ${visiblePkgs.length}`}
-                    className={isHomepage ? "w-full min-w-0 shrink-0 snap-start md:w-[calc(50%-0.625rem)] xl:w-[calc(25%-0.75rem)]" : "min-w-0"}
+                    role={isSliderEnabled ? "group" : undefined}
+                    aria-roledescription={isSliderEnabled ? "slide" : undefined}
+                    aria-label={isSliderEnabled ? `Package ${idx + 1} of ${visiblePkgs.length}` : undefined}
+                    className={isSliderEnabled ? "min-w-0 shrink-0 px-2.5" : "min-w-0"}
+                    style={isSliderEnabled ? { flex: `0 0 ${cardWidthPercent}%` } : undefined}
                   >
                     <HajjLandscapeCard
                       heroImage={heroImage}
@@ -384,24 +393,25 @@ export default function HajjPackagesSection({
                   </div>
                 );
               })}
+              </div>
             </div>
-            {isHomepage && sliderControls.hasOverflow && (
+            {hasOverflow && (
               <>
                 <button
                   type="button"
                   aria-label="Previous Hajj package"
-                  onClick={() => slideOnePackage(-1)}
-                  disabled={!sliderControls.canGoPrevious}
-                  className="absolute left-0 top-1/2 z-20 flex h-11 w-11 -translate-x-1/4 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-primary shadow-lg transition hover:bg-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-primary md:-translate-x-1/2"
+                  onClick={() => slidePackages(-1)}
+                  disabled={!canGoPrevious}
+                  className="absolute left-0 top-1/2 z-20 flex h-11 w-11 -translate-x-1/4 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-primary shadow-lg transition hover:bg-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-primary md:-translate-x-1/2 cursor-pointer"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
                 <button
                   type="button"
                   aria-label="Next Hajj package"
-                  onClick={() => slideOnePackage(1)}
-                  disabled={!sliderControls.canGoNext}
-                  className="absolute right-0 top-1/2 z-20 flex h-11 w-11 translate-x-1/4 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-primary shadow-lg transition hover:bg-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-primary md:translate-x-1/2"
+                  onClick={() => slidePackages(1)}
+                  disabled={!canGoNext}
+                  className="absolute right-0 top-1/2 z-20 flex h-11 w-11 translate-x-1/4 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-primary shadow-lg transition hover:bg-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-primary md:translate-x-1/2 cursor-pointer"
                 >
                   <ChevronRight className="h-5 w-5" />
                 </button>
