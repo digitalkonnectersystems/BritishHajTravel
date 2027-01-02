@@ -171,10 +171,24 @@ export default function PdfEmbedSection({ data }: { data?: PdfEmbedData }) {
 
       try {
         const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+        // Use the dedicated API route so Content-Type is guaranteed to be
+        // text/javascript on every host (even when .mjs is unmapped).
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/api/pdf-worker';
 
         const cleanUrl = pdfUrl.split('#')[0];
-        loadingTask = pdfjsLib.getDocument({ url: cleanUrl });
+        let fetchUrl = cleanUrl;
+        if (/^https?:\/\//i.test(cleanUrl)) {
+          try {
+            const parsed = new URL(cleanUrl);
+            if (parsed.origin !== window.location.origin) {
+              fetchUrl = `/api/pdf-proxy?url=${encodeURIComponent(cleanUrl)}`;
+            }
+          } catch {
+            // Keep cleanUrl
+          }
+        }
+
+        loadingTask = pdfjsLib.getDocument({ url: fetchUrl });
         const doc = await loadingTask.promise;
 
         if (cancelled) {
@@ -186,7 +200,8 @@ export default function PdfEmbedSection({ data }: { data?: PdfEmbedData }) {
       } catch (err) {
         if (!cancelled) {
           console.error('[PdfEmbedSection] Failed to load PDF:', err);
-          setError('Unable to load inline PDF preview. You can still open or download the file below.');
+          const detail = err instanceof Error ? err.message : String(err);
+          setError(`Unable to load inline PDF preview (${detail}). You can still open or download the file below.`);
         }
       } finally {
         if (!cancelled) setLoading(false);
